@@ -91,3 +91,32 @@ final class VerseOverlaysTests: XCTestCase {
         XCTAssertEqual(updated.verseToScrollTo(comparingTo: original), verses[3])
     }
 }
+
+final class VerseOverlaysRecitationTests: XCTestCase {
+    func test_restricted_keepsTheRecitingVerseAndWordOnTheirPageOnly() {
+        let page = Quran.hafsMadani1405.pages[0]
+        let verse = page.verses[1]
+        var overlays = VerseOverlays()
+        overlays.recitingVerse = verse
+        overlays.recitedWord = Word(verse: verse, wordNumber: 2)
+
+        let restricted = overlays.restricted(to: page)
+        let elsewhere = overlays.restricted(to: Quran.hafsMadani1405.pages[1])
+
+        XCTAssertEqual(restricted.recitingVerse, verse)
+        XCTAssertEqual(restricted.recitedWord, overlays.recitedWord)
+        XCTAssertNil(elsewhere.recitingVerse)
+        XCTAssertNil(elsewhere.recitedWord)
+    }
+
+    func test_theRecitingVerseNeverScrolls() {
+        let verses = Quran.hafsMadani1405.pages[3].verses
+        let before = VerseOverlays()
+        var after = before
+        after.recitingVerse = verses[0]
+
+        XCTAssertFalse(after.needsScrolling(comparingTo: before))
+        XCTAssertNil(after.verseToScrollTo(comparingTo: before))
+        XCTAssertNil(after.firstScrollingVerse())
+    }
+}

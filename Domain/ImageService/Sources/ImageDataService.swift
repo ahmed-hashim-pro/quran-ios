@@ -53,6 +53,11 @@ public struct ImageDataService {
         try await glyphPersistence.glyphCountsPerPage()
     }
 
+    /// Every ayah's glyphs on each page it is on, for My Stream's voice follow.
+    public func pageRows() async throws -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)] {
+        try await glyphPersistence.pageRows()
+    }
+
     public func imageForPage(_ page: Page) async throws -> ImagePage {
         try Task.checkCancellation()
         let imageURL = imageURLForPage(page)

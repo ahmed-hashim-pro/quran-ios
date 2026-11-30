@@ -131,6 +131,17 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         ])
     }
 
+    /// My Stream's voice follow lays its pill at the page's foot, where auto turn's sits; the two never run together.
+    func addVoiceFollowView(_ view: UIView) {
+        voiceFollowView = view
+        addAutoLayoutSubview(view)
+        NSLayoutConstraint.activate([
+            view.centerXAnchor.constraint(equalTo: centerXAnchor),
+            view.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor),
+            view.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -Self.autoTurnPillSpacing),
+        ])
+    }
+
     func setAutoTurnShown(_ shown: Bool, paused: Bool) {
         autoTurnTimeLineView?.isHidden = !shown
         autoTurnPillView?.isHidden = !shown
@@ -255,7 +266,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
 
     @objc
     func onViewTapped(_ sender: UITapGestureRecognizer) {
-        let bars = [audioView, translationStripView, readingModeBarView, autoTurnPillView]
+        let bars = [audioView, translationStripView, readingModeBarView, autoTurnPillView, voiceFollowView]
         for bar in bars.compactMap({ $0 }) where bar.isUserInteractionEnabled && !bar.isHidden {
             if bar.bounds.contains(sender.location(in: bar)) {
                 return
@@ -302,6 +313,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     private var autoTurnPillView: UIView?
     private var autoTurnTimeLineView: UIView?
     private var autoTurnPausedChipView: UIView?
+    private var voiceFollowView: UIView?
     private var translationStripShown = false
     private var navigationBarHidden = false
     private var audioBarHidden = false

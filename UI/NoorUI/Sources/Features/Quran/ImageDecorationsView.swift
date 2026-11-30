@@ -26,6 +26,10 @@ struct ImageDecorationsView: View {
                 QuranHighlightShape(lineRects: placement.lineRects)
                     .fill(placement.color)
             }
+            if let word = layout.recitedWord {
+                QuranHighlightShape.word(word.frame)
+                    .fill(word.color)
+            }
             if let word = layout.wordHighlight {
                 QuranHighlightShape.word(word.frame)
                     .fill(word.color)

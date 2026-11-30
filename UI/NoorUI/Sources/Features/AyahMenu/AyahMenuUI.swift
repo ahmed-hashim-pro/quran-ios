@@ -25,8 +25,10 @@ public enum AyahMenuUI {
             showReadingBookmarkMenu: @escaping AsyncAction,
             tag: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
-            shareCard: AsyncAction? = nil
+            shareCard: AsyncAction? = nil,
+            reciteFromHere: AsyncAction? = nil
         ) {
+            self.reciteFromHere = reciteFromHere
             self.tag = tag
             self.shareLink = shareLink
             self.shareCard = shareCard
@@ -52,8 +54,10 @@ public enum AyahMenuUI {
             share: AsyncAction?,
             tag: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
-            shareCard: AsyncAction? = nil
+            shareCard: AsyncAction? = nil,
+            reciteFromHere: AsyncAction? = nil
         ) {
+            self.reciteFromHere = reciteFromHere
             self.tag = tag
             self.shareLink = shareLink
             self.shareCard = shareCard
@@ -89,6 +93,8 @@ public enum AyahMenuUI {
         let shareCard: AsyncAction?
         /// Shown only when the app tags bookmarks, as quran_android does.
         let tag: AsyncAction?
+        /// My Stream's Follow my recitation from here, shown only where its voice follow can run.
+        let reciteFromHere: AsyncAction?
         #if QURAN_SYNC
         let showReadingBookmarkMenu: AsyncAction
         #endif

@@ -81,6 +81,7 @@ protocol QuranPresentable: UIViewController {
     func presentTranslationStrip(_ viewController: UIViewController)
     func presentReadingModeBar(_ viewController: UIViewController)
     func presentAutoTurn(_ controller: AutoTurnController)
+    func presentVoiceFollowOverlay(_ viewController: UIViewController)
     func setAutoTurnChromeVisible(_ visible: Bool)
     func scrollPage(toFraction fraction: Double)
     func presentTranslationsSelection(_ viewController: UIViewController)
@@ -125,6 +126,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         var choosePrint: QuranPrintChooser?
         var openAdvancedOptions: QuranAdvancedOptionsOpener?
         var openHelp: QuranAdvancedOptionsOpener?
+        var voiceFollow: QuranVoiceFollow?
         var audioDownloadsBuilder: AudioDownloadsBuilder?
         var searchBuilder: SearchBuilder?
         var localTranslationsRetriever: LocalTranslationsRetriever?
@@ -247,6 +249,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         state.translationsSelection = .alwaysOn
         state.focusMode = .alwaysOn
         state.autoTurn = autoTurn == nil ? .alwaysOff : .conditional
+        state.voiceFollow = isVoiceFollowAvailable ? .conditional : .alwaysOff
         state.advancedOptions = deps.openAdvancedOptions == nil ? .alwaysOff : .alwaysOn
         state.help = deps.openHelp == nil ? .alwaysOff : .alwaysOn
         let model = MoreMenuModel(isWordPointerActive: isWordPointerActive, isFocusModeActive: isFocusModeOn, state: state)
@@ -257,6 +260,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     func onQuranModeUpdated() {
         if quranMode == .translation {
             autoTurn?.stopQuietly()
+            deps.voiceFollow?.readerLeaving()
         }
         presenter?.setVisiblePages(visiblePages)
         presenter?.setQuranMode(quranMode)
@@ -321,6 +325,13 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     func onAutoTurnTapped() {
         presenter?.dismissPresentedViewController { [weak self] in
             self?.autoTurn?.onStartRequested()
+        }
+    }
+
+    /// My Stream's Android More menu Voice follow settings: the same sheet as the mic's.
+    func onVoiceFollowSettingsTapped() {
+        presenter?.dismissPresentedViewController { [weak self] in
+            self?.deps.voiceFollow?.settingsTapped()
         }
     }
 
@@ -549,8 +560,11 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     func presentAyahMenu(in sourceView: UIView, at point: CGPoint, verses: [AyahNumber]) {
         logger.info("Quran: present ayah menu, verses: \(verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
-        // A long press on an ayah holds the page while auto turn runs.
+        // A long press on an ayah holds the page while auto turn runs, and voice follow carries on from it.
         autoTurn?.pauseIfRunning()
+        if let ayah = verses.first {
+            deps.voiceFollow?.ayahPicked(ayah)
+        }
         #if QURAN_SYNC
         let colorHighlights = deps.overlayService.overlays.colorHighlights
         let bookmarkedVerses = Set(deps.annotationsObserver.collections.flatMap { collection in
@@ -580,6 +594,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         input.canTag = deps.tagAyah != nil
         input.canShareCard = deps.shareCard != nil
         input.canShareText = ![.warsh, .qaloon].contains(readingPreferences.reading)
+        input.canRecite = isVoiceFollowAvailable && quranMode == .arabic
         let ayahMenuViewController = deps.ayahMenuBuilder.build(withListener: self, input: input)
         presenter?.presentAyahMenu(ayahMenuViewController, in: sourceView, at: point)
     }
@@ -609,6 +624,17 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         }
     }
 
+    /// My Stream's Android Follow my recitation from here, on the first ayah of a selection.
+    func reciteFromHere(_ verses: [AyahNumber]) {
+        guard let ayah = verses.first else {
+            return
+        }
+        contentViewModel?.removeAyahMenuHighlight()
+        presenter?.dismissPresentedViewController { [weak self] in
+            self?.deps.voiceFollow?.reciteFromHere(ayah)
+        }
+    }
+
     func dismissAyahMenu() {
         logger.info("Quran: dismiss ayah menu")
         presenter?.dismissPresentedViewController(completion: nil)
@@ -632,6 +658,29 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     func stopAutoTurnQuietly() {
         autoTurn?.stopQuietly()
+    }
+
+    // MARK: - Voice Follow
+
+    /// The mic on the reading bar, the More menu row and the ayah menu row show for this print.
+    var isVoiceFollowAvailable: Bool {
+        deps.voiceFollow?.isAvailable(readingPreferences.reading) ?? false
+    }
+
+    var isVoiceFollowActive: Bool {
+        deps.voiceFollow?.isActive() ?? false
+    }
+
+    func voiceFollowUsesPageTap() -> Bool {
+        deps.voiceFollow?.pageTapped() ?? false
+    }
+
+    func voiceFollowUsesBack() -> Bool {
+        deps.voiceFollow?.backTapped() ?? false
+    }
+
+    func stopVoiceFollowQuietly() {
+        deps.voiceFollow?.readerLeaving()
     }
 
     // MARK: - Word Pointer
@@ -732,6 +781,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     private var audioBanner: AudioBannerViewModel?
     private var hasTranslationStrip = false
     private var hasReadingModeBar = false
+    private var hasVoiceFollow = false
     /// The content loads again when its resources do, which must not play again.
     private var didPlayOnOpen = false
     private var cancellables: Set<AnyCancellable> = []
@@ -773,6 +823,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         if pages != autoTurnPages {
             autoTurnPages = pages
             autoTurn?.onPageShown()
+            deps.voiceFollow?.pagesShown(pages)
         }
         presenter?.setVisiblePages(pages)
         showPageBookmarkIfNeeded(for: pages)
@@ -790,7 +841,10 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         presenter?.presentAudioBanner(viewController)
         recitationCancellable = viewModel.isRecitingPublisher
             .filter { $0 }
-            .sink { [weak self] _ in self?.autoTurn?.onRecitationStarted() }
+            .sink { [weak self] _ in
+                self?.autoTurn?.onRecitationStarted()
+                self?.deps.voiceFollow?.recitationStarted()
+            }
         presentAutoTurnIfNeeded()
         if input.autoPlay, !didPlayOnOpen {
             didPlayOnOpen = true
@@ -798,6 +852,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         }
 
         (contentViewController, contentViewModel) = presentQuranContent(with: input)
+        attachVoiceFollowIfNeeded()
         presentTranslationStripIfNeeded()
         presentReadingModeBarIfNeeded()
         presenter?.startHiddenBarsTimer()
@@ -820,7 +875,39 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             return
         }
         hasReadingModeBar = true
-        presenter?.presentReadingModeBar(ReadingModeBarBuilder.build(autoTurn: autoTurn))
+        let voiceFollowMic: ReadingModeBarVoiceFollow? = deps.voiceFollow.map { voiceFollow in
+            ReadingModeBarVoiceFollow(
+                isAvailable: { [weak self] in self?.isVoiceFollowAvailable ?? false },
+                tapped: { voiceFollow.micTapped() }
+            )
+        }
+        presenter?.presentReadingModeBar(ReadingModeBarBuilder.build(autoTurn: autoTurn, voiceFollow: voiceFollowMic))
+    }
+
+    /// Hands voice follow the reader once its pages are here; the content can load again, which keeps it.
+    private func attachVoiceFollowIfNeeded() {
+        guard let voiceFollow = deps.voiceFollow, !hasVoiceFollow else {
+            return
+        }
+        hasVoiceFollow = true
+        let contentBuilder = deps.contentBuilder
+        let reader = QuranVoiceFollowReader(
+            quran: deps.quran,
+            reading: readingPreferences.reading,
+            visiblePages: { [weak self] in self?.visiblePages ?? [] },
+            show: { [weak self] in self?.contentViewModel?.navigate(to: $0) },
+            setBarsVisible: { [weak self] in self?.presenter?.setAutoTurnChromeVisible($0) },
+            highlight: { [weak self] in self?.contentViewModel?.highlightRecitation(ayah: $0, word: $1) },
+            stopOtherPageTurners: { [weak self] in
+                self?.autoTurn?.stopQuietly()
+                self?.audioBanner?.stopRecitation()
+            },
+            presenter: { [weak self] in self?.presenter },
+            setOverlay: { [weak self] in self?.presenter?.presentVoiceFollowOverlay($0) },
+            showMessage: { [weak self] in self?.presenter?.showMarkerPopup($0) },
+            loadPageRows: { await contentBuilder.pageRows() }
+        )
+        voiceFollow.attach(reader)
     }
 
     private func presentAutoTurnIfNeeded() {
@@ -840,7 +927,8 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
                 self?.presenter?.dismissPresentedViewController {
                     self?.presenter?.present(sheet, animated: true)
                 }
-            }
+            },
+            onStarting: { [weak self] in self?.deps.voiceFollow?.autoTurnStarted() }
         ))
         autoTurn = controller
         presenter?.presentAutoTurn(controller)

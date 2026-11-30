@@ -97,22 +97,27 @@ public struct ContentImageBuilder {
     /// table (line pages) or its files are missing.
     public func glyphCountsPerPage() async -> [Int: Int]? {
         let reading = ReadingPreferences.shared.reading
-        guard !reading.usesLinePages else {
+        guard let service = glyphService(reading) else {
             return nil
         }
-        let remoteDirectory = container.remoteResources?.resource(for: reading)?.downloadDestination.url
-        guard let directory = remoteDirectory ?? Bundle.main.url(forResource: reading.localPath, withExtension: nil) else {
-            return nil
-        }
-        let database = reading.ayahInfoDatabase(in: directory)
-        guard FileManager.default.fileExists(atPath: database.path) else {
-            return nil
-        }
-        let service = ImageDataService(ayahInfoDatabase: database, imagesURL: reading.imagesDirectory(in: directory), ayahMarkerURL: nil)
         do {
             return try await service.glyphCountsPerPage()
         } catch {
             logger.error("Images: couldn't count glyphs per page for \(reading): \(error)")
+            return nil
+        }
+    }
+
+    /// Every ayah's glyphs on each page of the print being read, or nil where the print has no glyph table.
+    public func pageRows() async -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)]? {
+        let reading = ReadingPreferences.shared.reading
+        guard let service = glyphService(reading) else {
+            return nil
+        }
+        do {
+            return try await service.pageRows()
+        } catch {
+            logger.error("Images: couldn't read the page rows of \(reading): \(error)")
             return nil
         }
     }
@@ -152,6 +157,21 @@ public struct ContentImageBuilder {
 
     private let container: AppDependencies
     private let overlayService: VerseOverlayService
+
+    private func glyphService(_ reading: Reading) -> ImageDataService? {
+        guard !reading.usesLinePages else {
+            return nil
+        }
+        let remoteDirectory = container.remoteResources?.resource(for: reading)?.downloadDestination.url
+        guard let directory = remoteDirectory ?? Bundle.main.url(forResource: reading.localPath, withExtension: nil) else {
+            return nil
+        }
+        let database = reading.ayahInfoDatabase(in: directory)
+        guard FileManager.default.fileExists(atPath: database.path) else {
+            return nil
+        }
+        return ImageDataService(ayahInfoDatabase: database, imagesURL: reading.imagesDirectory(in: directory), ayahMarkerURL: nil)
+    }
 }
 
 private extension Reading {

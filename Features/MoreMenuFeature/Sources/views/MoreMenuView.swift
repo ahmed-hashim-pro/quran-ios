@@ -80,6 +80,19 @@ private struct MoreMenuRootView: View {
                         empty
                     }
 
+                    viewBasedOn(state.voiceFollow, customCondition: store.mode == .arabic) {
+                        Button {
+                            store.openVoiceFollowSettings()
+                        } label: {
+                            MoreMenuVoiceFollow()
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(BackgroundHighlightingStyle())
+                        .background(Color.systemBackground)
+
+                        empty
+                    }
+
                     viewBasedOn(state.focusMode) {
                         MoreMenuFocusMode(enabled: $store.focusModeEnabled)
                             .background(Color.systemBackground)

@@ -57,6 +57,8 @@ public struct AyahMenuInput {
     /// Shows My Stream's Share as image, which the listener answers in `shareCard(_:)`. It reads the same Hafs text,
     /// so it hides with Copy and Share.
     public var canShareCard = false
+    /// Shows My Stream's Follow my recitation from here, which the listener answers in `reciteFromHere(_:)`.
+    public var canRecite = false
 
     // MARK: Internal
 
@@ -99,6 +101,7 @@ public struct AyahMenuBuilder {
             canTag: input.canTag,
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
+            canRecite: input.canRecite,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #else
@@ -112,6 +115,7 @@ public struct AyahMenuBuilder {
             canTag: input.canTag,
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
+            canRecite: input.canRecite,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #endif

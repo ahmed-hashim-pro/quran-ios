@@ -287,7 +287,7 @@
 "reading_mode_night" = "ليل";
 "reading_mode_sepia" = "ورقي";
 "recent_pages" = "آخر المتصفحات";
-"recite_from_here" = "اقرأ من هنا";
+"recite_from_here" = "تابِع تلاوتي من هنا";
 "remove_button" = "احذف";
 "remove_dlg_msg" = "هل ترغب في حذف %1$@؟";
 "remove_dlg_title" = "امسح التفسير/الترجمة؟";
@@ -329,4 +329,6 @@
 "translation_updates_available" = "هناك تحديثات للتراجم والتفاسير. هل ترغب في تحميلها الآن؟";
 "undo" = "تراجع";
 "update_available" = "هناك تحديثات";
+"voice_follow_button" = "تابِع تلاوتي";
+"voice_follow_settings_menu" = "إعدادات متابعة التلاوة";
 "warning" = "تحذير";

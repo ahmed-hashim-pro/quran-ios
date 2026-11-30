@@ -13,10 +13,18 @@ import UIKit
 import UIx
 import VLogging
 
+/// My Stream's voice follow mic on the reading bar.
+@MainActor
+struct ReadingModeBarVoiceFollow {
+    /// The console allows it and the print suits it.
+    var isAvailable: () -> Bool
+    var tapped: () -> Void
+}
+
 @MainActor
 enum ReadingModeBarBuilder {
-    static func build(autoTurn: AutoTurnController? = nil) -> UIViewController {
-        let viewModel = ReadingModeBarViewModel(themeService: .shared, autoTurn: autoTurn)
+    static func build(autoTurn: AutoTurnController? = nil, voiceFollow: ReadingModeBarVoiceFollow? = nil) -> UIViewController {
+        let viewModel = ReadingModeBarViewModel(themeService: .shared, autoTurn: autoTurn, voiceFollow: voiceFollow)
         // The bar sits over the page's foot, so it stops growing before it crowds it.
         let view = ReadingModeBar(viewModel: viewModel)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -39,10 +47,12 @@ final class ReadingModeBarViewModel: ObservableObject {
     init(
         themeService: ThemeService,
         autoTurn: AutoTurnController? = nil,
+        voiceFollow: ReadingModeBarVoiceFollow? = nil,
         contentStatePreferences: QuranContentStatePreferences = .shared
     ) {
         self.themeService = themeService
         self.autoTurn = autoTurn
+        self.voiceFollow = voiceFollow
         themeStyle = themeService.themeStyle
         quranMode = contentStatePreferences.quranMode
         themeService.themeStylePublisher
@@ -60,6 +70,16 @@ final class ReadingModeBarViewModel: ObservableObject {
     /// My Stream's Android offers auto turn for Mushaf pages only, not the translation view.
     var showsAutoTurn: Bool {
         autoTurn != nil && quranMode == .arabic
+    }
+
+    /// Voice follow too is for Mushaf pages only, and only on prints whose text it can follow.
+    var showsVoiceFollow: Bool {
+        quranMode == .arabic && voiceFollow?.isAvailable() == true
+    }
+
+    func startVoiceFollow() {
+        logger.info("Reading mode bar: voice follow tapped")
+        voiceFollow?.tapped()
     }
 
     func select(_ mode: ReadingMode) {
@@ -82,6 +102,7 @@ final class ReadingModeBarViewModel: ObservableObject {
     @Published private var quranMode: QuranMode
     private let themeService: ThemeService
     private let autoTurn: AutoTurnController?
+    private let voiceFollow: ReadingModeBarVoiceFollow?
     private var cancellables: Set<AnyCancellable> = []
 }
 
@@ -102,9 +123,14 @@ struct ReadingModeBar: View {
             }
             .padding(.horizontal, chipGroupPadding)
             .background(Color.tertiarySystemFill, in: Capsule())
+            // The chips keep their size on a narrow phone; Auto turn's label gives way first.
+            .layoutPriority(1)
 
             if viewModel.showsAutoTurn {
                 autoTurnButton
+            }
+            if viewModel.showsVoiceFollow {
+                voiceFollowButton
             }
         }
         .padding(.vertical, barPadding)
@@ -132,6 +158,8 @@ struct ReadingModeBar: View {
             Text(lAndroid("auto_turn_button"))
                 .font(.footnote.weight(.bold))
                 .lineLimit(1)
+                // with the mic beside it on a narrow phone, the label shrinks a little before it is cut
+                .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 12)
         .frame(minHeight: buttonHeight)
@@ -144,6 +172,19 @@ struct ReadingModeBar: View {
         .accessibilityLabel(lAndroid("auto_turn_button"))
         .accessibilityAction { viewModel.startAutoTurn() }
         .accessibilityAction(named: lAndroid("auto_turn_change_speed")) { viewModel.changeAutoTurnSpeed() }
+    }
+
+    /// Icon only, as on Android.
+    private var voiceFollowButton: some View {
+        Button(action: viewModel.startVoiceFollow) {
+            NoorSystemImage.mic.image
+                .foregroundStyle(Color.accentColor)
+                .frame(width: buttonHeight, height: buttonHeight)
+                .background(Color.tertiarySystemFill, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(lAndroid("voice_follow_button"))
     }
 
     private func chip(_ mode: ReadingMode, isSelected: Bool) -> some View {

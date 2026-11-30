@@ -204,7 +204,10 @@ final class LocalizationCatalogTests: XCTestCase {
         "reading_mode_day",
         "reading_mode_night",
         "reading_mode_sepia",
+        "recite_from_here",
         "share_ayah_card",
+        "voice_follow_button",
+        "voice_follow_settings_menu",
     ]
 
     private let englishFallbackKeys: Set<String> = [

@@ -140,6 +140,12 @@ private struct AyahMenuViewList: View {
                 ) {
                     Image(systemName: "repeat")
                 }
+                if let reciteFromHere = dataObject.actions.reciteFromHere {
+                    Divider()
+                    Row(title: lAndroid("recite_from_here"), action: reciteFromHere) {
+                        NoorSystemImage.mic.image
+                    }
+                }
                 Divider()
             }
 

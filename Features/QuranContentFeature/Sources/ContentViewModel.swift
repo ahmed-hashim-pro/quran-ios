@@ -148,6 +148,15 @@ public final class ContentViewModel: ObservableObject {
         overlays.pointedWord = word
     }
 
+    /// My Stream's voice follow: the ayah being recited and, with Mark each word, the word in it.
+    public func highlightRecitation(ayah: AyahNumber?, word: Word?) {
+        if ayah != nil {
+            navigationHighlighter.hide()
+        }
+        overlays.recitingVerse = ayah
+        overlays.recitedWord = word
+    }
+
     public func highlightReadingAyah(_ ayah: AyahNumber?) {
         if ayah != nil {
             // Playback takes over scrolling; don't pull the reader back to the navigated verse when it stops.

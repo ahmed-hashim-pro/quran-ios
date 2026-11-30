@@ -58,6 +58,7 @@ public enum NoorSystemImage: String {
     case storageFull = "externaldrive.badge.exclamationmark"
     case externalLink = "arrow.up.right"
     case autoTurn = "play.rectangle.on.rectangle"
+    case mic
     case minus
 
     // MARK: Public

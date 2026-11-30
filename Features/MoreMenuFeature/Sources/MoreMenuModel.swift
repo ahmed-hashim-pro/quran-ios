@@ -58,6 +58,8 @@ public struct MoreMenuControlsState {
     public var theme = ConfigState.conditional
     /// My Stream's Android Auto page turn, shown on Mushaf pages only, which the reader provides.
     public var autoTurn = ConfigState.alwaysOff
+    /// My Stream's Android Voice follow settings, shown on Mushaf pages of prints voice follow suits.
+    public var voiceFollow = ConfigState.alwaysOff
     /// quran_android's Focus mode, which hides the reader's bars until it is turned off.
     public var focusMode = ConfigState.alwaysOff
     /// quran_android's Advanced Options, which the host app provides.

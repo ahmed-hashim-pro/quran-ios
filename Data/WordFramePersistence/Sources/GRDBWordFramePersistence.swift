@@ -68,6 +68,18 @@ public struct GRDBWordFramePersistence: WordFramePersistence, AyahMarkerPersiste
         }
     }
 
+    /// Every ayah's glyphs on every page it is on, a word apiece plus its end marker, as My Stream's Android
+    /// reads them for voice follow: an ayah running over two pages has a row for each.
+    public func pageRows() async throws -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)] {
+        try await db.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT page_number, sura_number, ayah_number, COUNT(*) FROM glyphs GROUP BY 1, 2, 3"
+            )
+            return rows.map { row in (page: row[0], sura: row[1], ayah: row[2], glyphs: row[3]) }
+        }
+    }
+
     // MARK: Internal
 
     /// The existing glyph fallback, exposed internally for resource integration checks.

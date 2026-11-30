@@ -144,6 +144,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         interactor.stopAutoTurnQuietly()
+        interactor.stopVoiceFollowQuietly()
         crashContext.clearActiveList(owner: "quran_translation")
         navigationController?.setNavigationBarHidden(false, animated: animated)
         setOuterTabBarHiddenForIOS26(false, animated: animated)
@@ -184,7 +185,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     // MARK: - Quran View Delegate
 
     func onQuranViewTapped(_ quranView: QuranView) {
-        if interactor.autoTurnUsesPageTap() {
+        if interactor.autoTurnUsesPageTap() || interactor.voiceFollowUsesPageTap() {
             return
         }
         // As on quran_android, page taps leave the bars alone in focus mode.
@@ -194,8 +195,8 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     }
 
     func onQuranViewSwipedDownFromTop(_ quranView: QuranView) {
-        // Auto turn keeps the page clear, as on My Stream's Android.
-        if interactor.autoTurn?.isActive != true {
+        // Auto turn and voice follow keep the page clear, as on My Stream's Android.
+        if interactor.autoTurn?.isActive != true, !interactor.isVoiceFollowActive {
             setBarsHidden(false)
         }
     }
@@ -242,6 +243,12 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
                 self?.quranView?.setAutoTurnShown(state != .idle, paused: state == .paused)
             }
             .store(in: &cancellables)
+    }
+
+    func presentVoiceFollowOverlay(_ viewController: UIViewController) {
+        addChild(viewController)
+        quranView?.addVoiceFollowView(viewController.view)
+        viewController.didMove(toParent: self)
     }
 
     func setAutoTurnChromeVisible(_ visible: Bool) {
@@ -607,7 +614,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     @objc
     private func backTapped() {
-        if interactor.autoTurnUsesBack() {
+        if interactor.autoTurnUsesBack() || interactor.voiceFollowUsesBack() {
             return
         }
         navigationController?.popViewController(animated: true)

@@ -104,6 +104,16 @@ public final class AudioBannerViewModel: ObservableObject {
         if case .playing = playingState { true } else { false }
     }
 
+    /// My Stream's voice follow stops a recitation, playing or paused, before it listens.
+    public func stopRecitation() {
+        switch playingState {
+        case .playing, .paused:
+            stop()
+        case .stopped, .downloading, .confirmingDownload:
+            break
+        }
+    }
+
     public var isRecitingPublisher: AnyPublisher<Bool, Never> {
         $playingState
             .map { if case .playing = $0 { true } else { false } }

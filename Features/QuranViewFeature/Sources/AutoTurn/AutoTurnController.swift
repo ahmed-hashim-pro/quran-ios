@@ -24,6 +24,8 @@ struct AutoTurnHost {
     var scrollPage: (Double) -> Void
     var showMessage: (String) -> Void
     var presentSheet: (UIViewController) -> Void
+    /// Auto turn is about to run: My Stream's voice follow stops, so only one turns the pages.
+    var onStarting: () -> Void = {}
 }
 
 /// My Stream's Mushaf auto page turn, as its Android app's AutoTurnController: the page stays still and turns by
@@ -236,6 +238,7 @@ final class AutoTurnController: ObservableObject {
     private weak var sheetModel: AutoTurnSheetModel?
 
     private func start() {
+        host.onStarting()
         ensureWordCounts()
         elapsed = 0
         state = .running

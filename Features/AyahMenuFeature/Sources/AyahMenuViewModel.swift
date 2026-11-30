@@ -43,6 +43,7 @@ public protocol AyahMenuListener: AnyObject {
     #endif
     func tagVerses(_ verses: [AyahNumber])
     func shareCard(_ card: ShareableVerseCard)
+    func reciteFromHere(_ verses: [AyahNumber])
 }
 
 extension AyahMenuListener {
@@ -50,6 +51,8 @@ extension AyahMenuListener {
     public func tagVerses(_ verses: [AyahNumber]) {}
     /// Only menus built with `AyahMenuInput.canShareCard` offer Share as image.
     public func shareCard(_ card: ShareableVerseCard) {}
+    /// Only menus built with `AyahMenuInput.canRecite` offer it.
+    public func reciteFromHere(_ verses: [AyahNumber]) {}
 }
 
 // MARK: - ViewModel
@@ -72,6 +75,7 @@ final class AyahMenuViewModel {
         var canTag = false
         var canShareText = true
         var canShareCard = false
+        var canRecite = false
         var shareLink: AyahShareLink?
         let quranContentStatePreferences = QuranContentStatePreferences.shared
     }
@@ -252,6 +256,12 @@ final class AyahMenuViewModel {
     var canShareText: Bool { deps.canShareText }
     var canShareLink: Bool { deps.shareLink != nil }
     var canShareCard: Bool { deps.canShareCard && deps.canShareText }
+    var canRecite: Bool { deps.canRecite }
+
+    func reciteFromHere() {
+        logger.info("AyahMenu: recite from here. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
+        listener?.reciteFromHere(deps.verses)
+    }
 
     func tag() {
         logger.info("AyahMenu: tag. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")

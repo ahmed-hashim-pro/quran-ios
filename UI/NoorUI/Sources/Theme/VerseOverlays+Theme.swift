@@ -29,6 +29,9 @@ extension VerseOverlays {
 
     public static let wordHighlightColor = Color.recitation.opacity(opacity)
 
+    /// My Stream's Android marks the word being recited in dark goldenrod at 40%.
+    public static let recitedWordColor = Color(red: 184 / 255, green: 134 / 255, blue: 11 / 255).opacity(0.4)
+
     static let playingColor = UIColor.recitation.withAlphaComponent(opacity)
     static let selectionColor = UIColor.systemBlue.withAlphaComponent(opacity)
     static let navigationColor = UIColor.systemGray.withAlphaComponent(opacity)
@@ -52,6 +55,7 @@ extension VerseOverlays {
             versesByHighlights[navigationHighlight] = Self.navigationColor
         }
         add(verses: playingVerses, color: Self.playingColor)
+        add(verses: recitingVerse.map { [$0] } ?? [], color: Self.playingColor)
         add(verses: selectedVerses, color: Self.selectionColor)
         return versesByHighlights
     }

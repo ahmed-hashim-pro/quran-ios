@@ -28,6 +28,12 @@ public struct VerseOverlays: Equatable {
     #endif
 
     public var pointedWord: Word?
+
+    /// My Stream's voice follow: the ayah being recited, drawn as playback's is. It never scrolls or turns the
+    /// page; voice follow turns pages itself.
+    public var recitingVerse: AyahNumber?
+    /// And with Mark each word on, the word inside it.
+    public var recitedWord: Word?
 }
 
 extension VerseOverlays {
@@ -41,6 +47,8 @@ extension VerseOverlays {
         overlays.colorHighlights = colorHighlights.filter { $0.key.page == page }
         overlays.notedVerses = notedVerses.filter { $0.page == page }
         overlays.pointedWord = pointedWord.flatMap { $0.verse.page == page ? $0 : nil }
+        overlays.recitingVerse = recitingVerse.flatMap { $0.page == page ? $0 : nil }
+        overlays.recitedWord = recitedWord.flatMap { $0.verse.page == page ? $0 : nil }
         #if QURAN_SYNC
         overlays.collectionVerses = collectionVerses.filter { $0.page == page }
         overlays.readingBookmarks = readingBookmarks.filter { bookmark in

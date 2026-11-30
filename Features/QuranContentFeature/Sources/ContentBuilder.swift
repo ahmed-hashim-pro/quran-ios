@@ -47,6 +47,11 @@ public struct ContentBuilder {
         await ContentImageBuilder(container: container, overlayService: overlayService).glyphCountsPerPage()
     }
 
+    /// Every ayah's glyphs on each page of the print being read; nil when unknown.
+    public func pageRows() async -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)]? {
+        await ContentImageBuilder(container: container, overlayService: overlayService).pageRows()
+    }
+
     // MARK: Private
 
     private let container: AppDependencies

@@ -23,6 +23,7 @@ public protocol MoreMenuListener: AnyObject {
     func onMushafPrintTapped()
     func onFocusModeUpdated(to isFocusModeActive: Bool)
     func onAutoTurnTapped()
+    func onVoiceFollowSettingsTapped()
     func onAdvancedOptionsTapped()
     func onHelpTapped()
 }
@@ -40,6 +41,8 @@ extension MoreMenuListener {
     public func onFocusModeUpdated(to isFocusModeActive: Bool) {}
     /// Only menus that turn on `MoreMenuControlsState.autoTurn` show the row.
     public func onAutoTurnTapped() {}
+    /// Only menus that turn on `MoreMenuControlsState.voiceFollow` show the row.
+    public func onVoiceFollowSettingsTapped() {}
     /// Only menus that turn on `MoreMenuControlsState.advancedOptions` show the row.
     public func onAdvancedOptionsTapped() {}
     /// Only menus that turn on `MoreMenuControlsState.help` show the row.
@@ -293,6 +296,11 @@ final class MoreMenuViewModel: ObservableObject {
     func startAutoTurn() {
         logger.info("More Menu: auto turn tapped")
         listener?.onAutoTurnTapped()
+    }
+
+    func openVoiceFollowSettings() {
+        logger.info("More Menu: voice follow settings tapped")
+        listener?.onVoiceFollowSettingsTapped()
     }
 
     func openAdvancedOptions() {
