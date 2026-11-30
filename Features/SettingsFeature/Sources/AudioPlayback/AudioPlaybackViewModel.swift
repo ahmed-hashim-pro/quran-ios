@@ -33,7 +33,6 @@ final class AudioPlaybackViewModel: ObservableObject {
         self.navigationController = navigationController
 
         selectedReciterId = reciterPreferences.lastSelectedReciterId
-        playbackRate = audioPreferences.playbackRate
         audioEnd = audioPreferences.audioEnd
         streamingEnabled = audioPreferences.streamingEnabled
         verseRuns = audioPreferences.verseRuns
@@ -42,7 +41,6 @@ final class AudioPlaybackViewModel: ObservableObject {
         repetitionDelay = audioPreferences.repetitionDelay
 
         reciterPreferences.$lastSelectedReciterId.assign(to: &$selectedReciterId)
-        audioPreferences.$playbackRate.assign(to: &$playbackRate)
         audioPreferences.$audioEnd.assign(to: &$audioEnd)
         audioPreferences.$streamingEnabled.assign(to: &$streamingEnabled)
         audioPreferences.$verseRuns.assign(to: &$verseRuns)
@@ -55,10 +53,6 @@ final class AudioPlaybackViewModel: ObservableObject {
 
     @Published private(set) var reciters: [Reciter] = []
     @Published private(set) var selectedReciterId: Int
-
-    @Published var playbackRate: Float {
-        didSet { save(playbackRate, to: \.playbackRate) }
-    }
 
     @Published var audioEnd: AudioEnd {
         didSet { save(audioEnd, to: \.audioEnd) }

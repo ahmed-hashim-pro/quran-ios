@@ -9,15 +9,7 @@ final class AudioOptionsSummaryTests: XCTestCase {
         XCTAssertEqual(summary.text, "")
     }
 
-    func testSpeedAloneShowsSummary() {
-        for rate: Float in [0.5, 1.5] {
-            let summary = AudioOptionsSummary(rate: rate)
-            XCTAssertTrue(summary.hasNonDefaultValues)
-            XCTAssertEqual(summary.text, PlaybackSpeed.formatted(rate))
-        }
-    }
-
-    func testVerseRepetitionDoesNotRequireNonDefaultSpeed() {
+    func testVerseRepetitionAloneShowsSummary() {
         let summary = AudioOptionsSummary(verseRuns: .finite(3))
         XCTAssertTrue(summary.hasNonDefaultValues)
         XCTAssertEqual(summary.text, String(format: l("audio.summary.verse"), "×3"))
@@ -37,10 +29,9 @@ final class AudioOptionsSummaryTests: XCTestCase {
         }
     }
 
-    func testSummaryCombinesSpeedVerseAndRangeInOrder() {
-        let summary = AudioOptionsSummary(rate: 0.5, verseRuns: .finite(3), rangeRuns: .finite(2))
+    func testSummaryCombinesVerseAndRangeInOrder() {
+        let summary = AudioOptionsSummary(verseRuns: .finite(3), rangeRuns: .finite(2))
         XCTAssertEqual(summary.text, [
-            PlaybackSpeed.formatted(0.5),
             String(format: l("audio.summary.verse"), "×3"),
             String(format: l("audio.summary.range"), "×2"),
         ].joined(separator: " · "))

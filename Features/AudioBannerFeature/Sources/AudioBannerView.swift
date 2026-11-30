@@ -27,8 +27,7 @@ struct AudioBannerView: View {
             acceptDownload: { viewModel.acceptDownloadFromBanner() },
             declineDownload: { viewModel.declineDownloadFromBanner() },
             reciters: { viewModel.presentReciterList() },
-            more: { viewModel.showAdvancedAudioOptions() },
-            setPlaybackRate: { viewModel.updatePlaybackRate(to: $0) }
+            more: { viewModel.showAdvancedAudioOptions() }
         )
         AudioBannerViewUI(
             state: viewModel.audioBannerState,

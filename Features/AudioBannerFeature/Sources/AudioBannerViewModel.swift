@@ -74,7 +74,6 @@ public final class AudioBannerViewModel: ObservableObject {
         self.reciterListBuilder = reciterListBuilder
         self.advancedAudioOptionsBuilder = advancedAudioOptionsBuilder
         self.networkConnection = networkConnection
-        playbackRate = AudioPreferences.shared.playbackRate
         crashContext.setAudioState(playingState.crashContextValue)
         crashContext.setAudioReciter(id: nil)
         crashContext.clearPlayingAyah()
@@ -82,8 +81,6 @@ public final class AudioBannerViewModel: ObservableObject {
 
         setUpAudioPlayerActions()
         setUpRemoteCommandHandler()
-
-        AudioPreferences.shared.$playbackRate.assign(to: &$playbackRate)
     }
 
     // MARK: Public
@@ -96,7 +93,6 @@ public final class AudioBannerViewModel: ObservableObject {
             to: to,
             verseRuns: AudioPreferences.shared.verseRuns,
             listRuns: repeatVerses ? .indefinite : AudioPreferences.shared.listRuns,
-            playbackRate: playbackRate,
             verseDelay: AudioPreferences.shared.verseDelay,
             repetitionDelay: AudioPreferences.shared.repetitionDelay
         )
@@ -118,23 +114,21 @@ public final class AudioBannerViewModel: ObservableObject {
     @Published var error: Error?
     @Published var toast: (message: MultipartText, action: ToastAction?)?
     @Published var modalRequest: ModalPresentationRequest?
-    @Published var playbackRate: Float
 
     var audioOptionsSummary: AudioOptionsSummary {
         if case .stopped = playingState {
             return AudioOptionsSummary(
-                rate: playbackRate,
                 verseRuns: AudioPreferences.shared.verseRuns,
                 rangeRuns: AudioPreferences.shared.listRuns
             )
         }
-        return AudioOptionsSummary(rate: playbackRate, verseRuns: verseRuns, rangeRuns: listRuns)
+        return AudioOptionsSummary(verseRuns: verseRuns, rangeRuns: listRuns)
     }
 
     var audioBannerState: AudioBannerState {
         switch playingState {
-        case .playing: .playing(paused: false, rate: playbackRate, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
-        case .paused: .playing(paused: true, rate: playbackRate, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
+        case .playing: .playing(paused: false, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
+        case .paused: .playing(paused: true, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
         case .stopped: .readyToPlay(reciter: selectedReciter?.localizedName ?? "")
         case .downloading(let progress): .downloading(progress: progress)
         case .confirmingDownload: .confirmingDownload
@@ -175,14 +169,11 @@ public final class AudioBannerViewModel: ObservableObject {
         }
     }
 
-    func updatePlaybackRate(to rate: Float) {
-        AudioPreferences.shared.playbackRate = rate
-        audioPlayer.setRate(rate)
-    }
-
     // MARK: Private
 
     private static let playbackStartOwner = "playback_start"
+    /// My Stream's Android plays every recitation at its own pace, with no speed control.
+    private let playbackRate: Float = 1
 
     private var audioRange: AudioRange?
     /// May differ from the selected reciter: quran_android's bar takes a new reciter for the next play.
@@ -282,7 +273,6 @@ public final class AudioBannerViewModel: ObservableObject {
             to: nil,
             verseRuns: AudioPreferences.shared.verseRuns,
             listRuns: AudioPreferences.shared.listRuns,
-            playbackRate: playbackRate,
             verseDelay: AudioPreferences.shared.verseDelay,
             repetitionDelay: AudioPreferences.shared.repetitionDelay,
             forcingStream: forcingStream
@@ -319,7 +309,6 @@ public final class AudioBannerViewModel: ObservableObject {
         to: AyahNumber?,
         verseRuns: Runs,
         listRuns: Runs,
-        playbackRate: Float,
         verseDelay: VerseDelay,
         repetitionDelay: RepetitionDelay,
         forcingStream: Bool = false,
@@ -335,7 +324,6 @@ public final class AudioBannerViewModel: ObservableObject {
         playingReciter = selectedReciter
         self.verseRuns = verseRuns
         self.listRuns = listRuns
-        self.playbackRate = playbackRate
         self.verseDelay = verseDelay
         self.repetitionDelay = repetitionDelay
 
@@ -343,7 +331,7 @@ public final class AudioBannerViewModel: ObservableObject {
 
         let replayAllowingDownload: () -> Void = { [weak self] in
             self?.play(
-                from: from, to: to, verseRuns: verseRuns, listRuns: listRuns, playbackRate: playbackRate,
+                from: from, to: to, verseRuns: verseRuns, listRuns: listRuns,
                 verseDelay: verseDelay, repetitionDelay: repetitionDelay, forcingStream: forcingStream, downloadsOffWiFi: true
             )
         }
@@ -594,7 +582,7 @@ extension AudioBannerViewModel {
         case .sura(let sura): (sura.firstVerse, nil, preferences.verseRuns, preferences.listRuns)
         }
         play(
-            from: from, to: to, verseRuns: verseRuns, listRuns: listRuns, playbackRate: playbackRate,
+            from: from, to: to, verseRuns: verseRuns, listRuns: listRuns,
             verseDelay: preferences.verseDelay, repetitionDelay: preferences.repetitionDelay
         )
     }
@@ -817,7 +805,6 @@ extension AudioBannerViewModel: AdvancedAudioOptionsListener {
                 verseDelay: newOptions.verseDelay,
                 repetitionDelay: newOptions.repetitionDelay
             )
-            audioPlayer.setRate(AudioPreferences.shared.playbackRate)
             crashContext.setAdvancedAudioOptionsPhase("applied")
             return
         }
@@ -826,7 +813,6 @@ extension AudioBannerViewModel: AdvancedAudioOptionsListener {
             to: newOptions.end,
             verseRuns: newOptions.verseRuns,
             listRuns: newOptions.listRuns,
-            playbackRate: playbackRate,
             verseDelay: newOptions.verseDelay,
             repetitionDelay: newOptions.repetitionDelay
         )

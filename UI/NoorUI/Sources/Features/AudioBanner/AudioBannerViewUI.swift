@@ -12,7 +12,7 @@ import UIx
 
 public enum AudioBannerState {
     /// `nowPlaying` names the surah and ayah being recited, once the player reports one.
-    case playing(paused: Bool, rate: Float, reciter: String, nowPlaying: MultipartText? = nil)
+    case playing(paused: Bool, reciter: String, nowPlaying: MultipartText? = nil)
     case readyToPlay(reciter: String)
     case downloading(progress: Double)
     /// Asking before downloading off Wi-Fi.
@@ -32,7 +32,6 @@ public struct AudioBannerActions {
     let declineDownload: () -> Void
     let reciters: () -> Void
     let more: () -> Void
-    let setPlaybackRate: (Float) -> Void
 
     public init(
         play: @escaping () -> Void,
@@ -46,8 +45,7 @@ public struct AudioBannerActions {
         acceptDownload: @escaping () -> Void,
         declineDownload: @escaping () -> Void,
         reciters: @escaping () -> Void,
-        more: @escaping () -> Void,
-        setPlaybackRate: @escaping (Float) -> Void
+        more: @escaping () -> Void
     ) {
         self.play = play
         self.pause = pause
@@ -61,7 +59,6 @@ public struct AudioBannerActions {
         self.declineDownload = declineDownload
         self.reciters = reciters
         self.more = more
-        self.setPlaybackRate = setPlaybackRate
     }
 }
 
@@ -80,10 +77,10 @@ public struct AudioBannerViewUI: View {
     public var body: some View {
         ZStack {
             switch state {
-            case .playing(let paused, let rate, let reciter, let nowPlaying):
+            case .playing(let paused, let reciter, let nowPlaying):
                 VStack(spacing: 0) {
                     PlayingDeck(reciter: reciter, nowPlaying: nowPlaying, action: actions.reciters)
-                    AudioPlaying(paused: paused, currentRate: rate, actions: actions, options: options)
+                    AudioPlaying(paused: paused, actions: actions, options: options)
                 }
             case .readyToPlay(let reciter):
                 ReadyToPlay(reciter: reciter, actions: actions, options: options)
@@ -102,7 +99,6 @@ public struct AudioBannerViewUI: View {
 private struct AudioPlaying: View {
     private enum Control {
         case stop
-        case rate
         case backward
         case playPause
         case forward
@@ -111,7 +107,6 @@ private struct AudioPlaying: View {
     }
 
     private struct Layout {
-        let showsRate: Bool
         let showsRepeat: Bool
         let positions: [Control: CGPoint]
 
@@ -121,30 +116,11 @@ private struct AudioPlaying: View {
     }
 
     let paused: Bool
-    let currentRate: Float
     let actions: AudioBannerActions
     let options: AudioOptionsSummary
 
     @Environment(\.layoutDirection) private var layoutDirection
-    @ScaledMetric private var minimumRateSpacing = 4.0
     @State private var controlSizes: [Control: CGSize] = [:]
-
-    private var rateMenu: some View {
-        Menu {
-            ForEach(PlaybackSpeed.supportedRates, id: \.self) { value in
-                Button(PlaybackSpeed.formatted(value)) { actions.setPlaybackRate(value) }
-            }
-        } label: {
-            AudioControlLabel {
-                Text(PlaybackSpeed.formatted(currentRate))
-                    .font(.footnote)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(Color(.systemGray5))
-                    .clipShape(Capsule())
-            }
-        }
-    }
 
     private var repeatButton: some View {
         AudioRepeatButton(verseRuns: options.verseRuns, action: actions.cycleRepeat)
@@ -163,11 +139,6 @@ private struct AudioPlaying: View {
                 }
                 .onSizeChange { updateSize($0, for: .stop) }
                 .position(layout.position(for: .stop))
-
-                if layout.showsRate {
-                    rateMenu
-                        .position(layout.position(for: .rate))
-                }
 
                 AudioControlButton(image: .backward, action: actions.backward)
                     .onSizeChange { updateSize($0, for: .backward) }
@@ -190,13 +161,6 @@ private struct AudioPlaying: View {
                     .onSizeChange { updateSize($0, for: .more) }
                     .position(layout.position(for: .more))
 
-                rateMenu
-                    .fixedSize()
-                    .onSizeChange { updateSize($0, for: .rate) }
-                    .hidden()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-
                 repeatButton
                     .fixedSize()
                     .onSizeChange { updateSize($0, for: .repeatVerses) }
@@ -213,8 +177,6 @@ private struct AudioPlaying: View {
     }
 
     private func makeLayout(availableWidth: CGFloat) -> Layout {
-        let stopSize = size(for: .stop)
-        let rateSize = size(for: .rate)
         let backwardSize = size(for: .backward)
         let playPauseSize = size(for: .playPause)
         let forwardSize = size(for: .forward)
@@ -233,13 +195,6 @@ private struct AudioPlaying: View {
             .forward: playPauseX + playPauseSize.width,
         ]
 
-        let rateXAvailableSpace = backwardX - stopSize.width - 2 * minimumRateSpacing
-        let rateX = stopSize.width + minimumRateSpacing + rateXAvailableSpace / 2 - rateSize.width / 2
-        let showsRate = controlSizes[.rate] != nil && rateXAvailableSpace >= rateSize.width
-        if showsRate {
-            logicalXPositions[.rate] = rateX
-        }
-
         // Each control already has its full tap target, so the repeat needs no spacing of its own.
         let forwardEnd = playPauseX + playPauseSize.width + forwardSize.width
         let repeatXAvailableSpace = availableWidth - moreSize.width - forwardEnd
@@ -255,7 +210,7 @@ private struct AudioPlaying: View {
                 return (control, CGPoint(x: x, y: centerY))
             }
         )
-        return Layout(showsRate: showsRate, showsRepeat: showsRepeat, positions: positions)
+        return Layout(showsRepeat: showsRepeat, positions: positions)
     }
 
     private func size(for control: Control) -> CGSize {

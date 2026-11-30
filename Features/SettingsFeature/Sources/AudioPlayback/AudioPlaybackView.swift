@@ -20,7 +20,6 @@ struct AudioPlaybackView: View {
     var body: some View {
         AudioPlaybackViewUI(
             reciterName: viewModel.reciter?.localizedName ?? "",
-            playbackRate: $viewModel.playbackRate,
             audioEnd: $viewModel.audioEnd,
             streamingEnabled: $viewModel.streamingEnabled,
             verseRuns: $viewModel.verseRuns,
@@ -38,7 +37,6 @@ private struct AudioPlaybackViewUI: View {
     // MARK: Internal
 
     let reciterName: String
-    @Binding var playbackRate: Float
     @Binding var audioEnd: AudioEnd
     @Binding var streamingEnabled: Bool
     @Binding var verseRuns: Runs
@@ -58,14 +56,6 @@ private struct AudioPlaybackViewUI: View {
                     subtitle: .init(text: .text(reciterName), location: .trailing),
                     accessory: .disclosureIndicator,
                     action: .sync { navigateToReciters() }
-                )
-
-                NoorMenuRow(
-                    title: l("audio.playback-speed"),
-                    image: .playbackSpeed,
-                    items: PlaybackSpeed.supportedRates,
-                    selection: $playbackRate,
-                    label: PlaybackSpeed.formatted
                 )
 
                 NoorMenuRow(
@@ -106,7 +96,6 @@ private struct AudioPlaybackViewUI: View {
 
 #Preview {
     struct Container: View {
-        @State var playbackRate: Float = 1
         @State var audioEnd = AudioEnd.page
         @State var streamingEnabled = false
         @State var verseRuns = Runs.finite(1)
@@ -117,7 +106,6 @@ private struct AudioPlaybackViewUI: View {
         var body: some View {
             AudioPlaybackViewUI(
                 reciterName: "Mishari Rashid al-Afasy",
-                playbackRate: $playbackRate,
                 audioEnd: $audioEnd,
                 streamingEnabled: $streamingEnabled,
                 verseRuns: $verseRuns,

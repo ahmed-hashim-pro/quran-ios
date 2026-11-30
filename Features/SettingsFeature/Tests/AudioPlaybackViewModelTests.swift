@@ -33,15 +33,6 @@ final class AudioPlaybackViewModelTests: XCTestCase {
 
     // MARK: Saving
 
-    func test_playbackSpeed_savesThePreference() {
-        audioPreferences.playbackRate = 1
-        let sut = makeSUT()
-
-        sut.playbackRate = 1.5
-
-        XCTAssertEqual(audioPreferences.playbackRate, 1.5)
-    }
-
     func test_playUpTo_savesThePreference() {
         audioPreferences.audioEnd = .juz
         let sut = makeSUT()
@@ -118,7 +109,6 @@ final class AudioPlaybackViewModelTests: XCTestCase {
     // MARK: Live updates
 
     func test_values_followPreferenceChangesMadeElsewhere() {
-        audioPreferences.playbackRate = 1
         audioPreferences.audioEnd = .juz
         audioPreferences.streamingEnabled = false
         audioPreferences.verseRuns = .finite(1)
@@ -127,7 +117,6 @@ final class AudioPlaybackViewModelTests: XCTestCase {
         audioPreferences.repetitionDelay = .oneSecond
         let sut = makeSUT()
 
-        audioPreferences.playbackRate = 0.75
         audioPreferences.audioEnd = .quran
         audioPreferences.streamingEnabled = true
         audioPreferences.verseRuns = .finite(2)
@@ -135,7 +124,6 @@ final class AudioPlaybackViewModelTests: XCTestCase {
         audioPreferences.listRuns = .indefinite
         audioPreferences.repetitionDelay = .tenSeconds
 
-        XCTAssertEqual(sut.playbackRate, 0.75)
         XCTAssertEqual(sut.audioEnd, .quran)
         XCTAssertTrue(sut.streamingEnabled)
         XCTAssertEqual(sut.verseRuns, .finite(2))

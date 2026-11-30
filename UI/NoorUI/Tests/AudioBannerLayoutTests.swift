@@ -17,7 +17,7 @@ final class AudioBannerLayoutTests: XCTestCase {
     func test_playingWithNonDefaultOptions_settles() {
         guard #available(iOS 17.0, *) else { return }
         for size in contentSizes {
-            assertSettles(.playing(paused: false, rate: 1.25, reciter: "Husary"), at: size)
+            assertSettles(.playing(paused: false, reciter: "Husary"), at: size)
         }
     }
 
@@ -26,7 +26,7 @@ final class AudioBannerLayoutTests: XCTestCase {
         let nowPlaying: MultipartText = "Al-Baqarah · ayah 255"
         for size in contentSizes {
             assertSettles(
-                .playing(paused: false, rate: 1.25, reciter: "Abdul Basit Abdul Samad (Mujawwad)", nowPlaying: nowPlaying),
+                .playing(paused: false, reciter: "Abdul Basit Abdul Samad (Mujawwad)", nowPlaying: nowPlaying),
                 at: size
             )
         }
@@ -41,7 +41,7 @@ final class AudioBannerLayoutTests: XCTestCase {
 
     func test_textSizeChangeWhileShown_settles() {
         guard #available(iOS 17.0, *) else { return }
-        for state: AudioBannerState in [.readyToPlay(reciter: "Husary"), .playing(paused: false, rate: 1.25, reciter: "Husary")] {
+        for state: AudioBannerState in [.readyToPlay(reciter: "Husary"), .playing(paused: false, reciter: "Husary")] {
             assertSettles(state, at: .large, changingTo: .accessibilityExtraExtraExtraLarge)
         }
     }
@@ -82,7 +82,7 @@ final class AudioBannerLayoutTests: XCTestCase {
     private let contentSizes: [UIContentSizeCategory] = [
         .large, .extraExtraExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge,
     ]
-    private let options = AudioOptionsSummary(rate: 1.25, verseRuns: .finite(3))
+    private let options = AudioOptionsSummary(verseRuns: .finite(3))
 
     private func fittingSize(_ view: some View, _ dynamicTypeSize: DynamicTypeSize) -> CGSize {
         UIHostingController(rootView: view.environment(\.dynamicTypeSize, dynamicTypeSize))
@@ -101,7 +101,7 @@ final class AudioBannerLayoutTests: XCTestCase {
         let watchdog = HangWatchdog(message)
         let actions = AudioBannerActions(
             play: {}, pause: {}, resume: {}, stop: {}, backward: {}, forward: {}, cycleRepeat: {},
-            cancelDownloading: {}, acceptDownload: {}, declineDownload: {}, reciters: {}, more: {}, setPlaybackRate: { _ in }
+            cancelDownloading: {}, acceptDownload: {}, declineDownload: {}, reciters: {}, more: {}
         )
         let hosted = HostedBanner(AudioBannerViewUI(state: state, actions: actions, options: options), contentSize: size)
         if let newSize {

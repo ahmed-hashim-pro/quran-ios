@@ -506,32 +506,6 @@ final class AdvancedAudioOptionsViewModelTests: XCTestCase {
         XCTAssertEqual(listener.updatedOptions?.verseDelay, .threeQuarters)
     }
 
-    // MARK: - Playback rate
-
-    func test_dismiss_doesNotPersistSelectedPlaybackRate() {
-        let originalRate = AudioPreferences.shared.playbackRate
-        defer { AudioPreferences.shared.playbackRate = originalRate }
-        AudioPreferences.shared.playbackRate = 1
-        let sut = makeSUT(start: quran.firstVerse, end: quran.firstVerse)
-
-        sut.updatePlaybackRate(to: 1.25)
-        sut.dismiss()
-
-        XCTAssertEqual(AudioPreferences.shared.playbackRate, 1)
-    }
-
-    func test_play_persistsSelectedPlaybackRate() {
-        let originalRate = AudioPreferences.shared.playbackRate
-        defer { AudioPreferences.shared.playbackRate = originalRate }
-        AudioPreferences.shared.playbackRate = 1
-        let sut = makeSUT(start: quran.firstVerse, end: quran.firstVerse)
-
-        sut.updatePlaybackRate(to: 1.25)
-        sut.play()
-
-        XCTAssertEqual(AudioPreferences.shared.playbackRate, 1.25)
-    }
-
     // MARK: - RepetitionDelay
 
     func test_repetitionDelayComparable_sortsByIncreasingSeconds() {

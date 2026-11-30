@@ -19,11 +19,10 @@ import UIx
         acceptDownload: {},
         declineDownload: {},
         reciters: {},
-        more: {},
-        setPlaybackRate: { _ in }
+        more: {}
     )
     AudioBannerViewUI(
-        state: .playing(paused: false, rate: 1, reciter: "Mishary Al-afasy", nowPlaying: "Al-Baqarah · ayah 255"),
+        state: .playing(paused: false, reciter: "Mishary Al-afasy", nowPlaying: "Al-Baqarah · ayah 255"),
         actions: actions,
         options: .init()
     )
@@ -45,12 +44,11 @@ import UIx
             acceptDownload: {},
             declineDownload: {},
             reciters: {},
-            more: {},
-            setPlaybackRate: { _ in }
+            more: {}
         )
 
         let readyToPlay = AudioBannerState.readyToPlay(reciter: "Mishary Al-afasy")
-        let playing = AudioBannerState.playing(paused: false, rate: 1.0, reciter: "Mishary Al-afasy")
+        let playing = AudioBannerState.playing(paused: false, reciter: "Mishary Al-afasy")
         let downloading = AudioBannerState.downloading(progress: 0.7)
         var state: AudioBannerState {
             switch counter % 3 {
@@ -86,28 +84,28 @@ import UIx
 #Preview("Audio option indicators") {
     let actions = AudioBannerActions(
         play: {}, pause: {}, resume: {}, stop: {}, backward: {}, forward: {}, cycleRepeat: {},
-        cancelDownloading: {}, acceptDownload: {}, declineDownload: {}, reciters: {}, more: {}, setPlaybackRate: { _ in }
+        cancelDownloading: {}, acceptDownload: {}, declineDownload: {}, reciters: {}, more: {}
     )
     ScrollView {
         VStack {
             AudioBannerViewUI(state: .confirmingDownload, actions: actions, options: .init())
             AudioBannerViewUI(state: .downloading(progress: 0.3), actions: actions, options: .init())
-            AudioBannerViewUI(state: .downloading(progress: 0.3), actions: actions, options: .init(rate: 0.5))
+            AudioBannerViewUI(state: .downloading(progress: 0.3), actions: actions, options: .init(verseRuns: .finite(2)))
             AudioBannerViewUI(state: .readyToPlay(reciter: "Mishary Al-afasy"), actions: actions, options: .init())
             AudioBannerViewUI(
                 state: .readyToPlay(reciter: "Mishary Al-afasy"), actions: actions,
-                options: .init(rate: 0.5, verseRuns: .finite(3), rangeRuns: .finite(2))
+                options: .init(verseRuns: .finite(3), rangeRuns: .finite(2))
             )
             AudioBannerViewUI(
-                state: .playing(paused: false, rate: 0.5, reciter: "Mishary Al-afasy"), actions: actions,
-                options: .init(rate: 0.5, verseRuns: .finite(3), rangeRuns: .finite(2))
+                state: .playing(paused: false, reciter: "Mishary Al-afasy"), actions: actions,
+                options: .init(verseRuns: .finite(3), rangeRuns: .finite(2))
             )
             AudioBannerViewUI(
-                state: .playing(paused: true, rate: 1, reciter: "Mishary Al-afasy"), actions: actions,
+                state: .playing(paused: true, reciter: "Mishary Al-afasy"), actions: actions,
                 options: .init(rangeRuns: .indefinite)
             )
             AudioBannerViewUI(
-                state: .playing(paused: true, rate: 1, reciter: "Mishary Al-afasy"), actions: actions,
+                state: .playing(paused: true, reciter: "Mishary Al-afasy"), actions: actions,
                 options: .init()
             )
             AudioBannerViewUI(
@@ -118,13 +116,13 @@ import UIx
             .dynamicTypeSize(.xxLarge)
             AudioBannerViewUI(
                 state: .readyToPlay(reciter: "مشاري العفاسي"), actions: actions,
-                options: .init(rate: 0.5, verseRuns: .finite(3), rangeRuns: .finite(2))
+                options: .init(verseRuns: .finite(3), rangeRuns: .finite(2))
             )
             .environment(\.layoutDirection, .rightToLeft)
             .dynamicTypeSize(.xxLarge)
             AudioBannerViewUI(
                 state: .readyToPlay(reciter: "مشاري العفاسي"), actions: actions,
-                options: .init(rate: 0.5, verseRuns: .finite(3), rangeRuns: .finite(2))
+                options: .init(verseRuns: .finite(3), rangeRuns: .finite(2))
             )
             .environment(\.layoutDirection, .rightToLeft)
             .dynamicTypeSize(.accessibility1)

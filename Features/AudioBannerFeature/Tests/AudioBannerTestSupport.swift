@@ -53,7 +53,7 @@ final class AudioBannerHarness {
 
     var bannerState: BannerStateSummary {
         switch viewModel.audioBannerState {
-        case .playing(let paused, _, _, _): paused ? .paused : .playing
+        case .playing(let paused, _, _): paused ? .paused : .playing
         case .readyToPlay: .readyToPlay
         case .downloading: .downloading
         case .confirmingDownload: .confirmingDownload

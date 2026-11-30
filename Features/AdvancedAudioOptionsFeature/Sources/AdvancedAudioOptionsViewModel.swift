@@ -40,7 +40,6 @@ final class AdvancedAudioOptionsViewModel: ObservableObject {
         listRuns = options.listRuns
         verseDelay = options.verseDelay
         repetitionDelay = options.repetitionDelay
-        playbackRate = AudioPreferences.shared.playbackRate
         endAt = Self.deduceEndAt(
             from: options.start,
             to: normalizedEnd,
@@ -58,13 +57,11 @@ final class AdvancedAudioOptionsViewModel: ObservableObject {
     @Published var listRuns: Runs
     @Published var reciter: Reciter
     @Published var endAt: EndAtChoice
-    @Published var playbackRate: Float
 
     @Published var repetitionDelay: RepetitionDelay
     @Published var verseDelay: VerseDelay
 
     func play() {
-        AudioPreferences.shared.playbackRate = playbackRate
         // Only an End at the user picked here becomes the Play up to
         // preference; a deduced one just describes the range they opened.
         if didChooseEndAt, let audioEnd = endAt.audioEnd {
@@ -112,12 +109,6 @@ final class AdvancedAudioOptionsViewModel: ObservableObject {
     func selectPlayUpTo(_ choice: EndAtChoice) {
         guard choice != endAt else { return }
         setEndAt(choice)
-    }
-
-    // MARK: - Updating Playback Rate
-
-    func updatePlaybackRate(to rate: Float) {
-        playbackRate = rate
     }
 
     // MARK: Private

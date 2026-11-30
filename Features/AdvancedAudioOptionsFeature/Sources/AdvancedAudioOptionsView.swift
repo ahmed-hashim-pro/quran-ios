@@ -44,13 +44,11 @@ private struct AdvancedAudioOptionsRootView: View {
             listRuns: $viewModel.listRuns,
             verseDelay: $viewModel.verseDelay,
             repetitionDelay: $viewModel.repetitionDelay,
-            playbackRate: viewModel.playbackRate,
             dismiss: { viewModel.dismiss() },
             play: { viewModel.play() },
             updateFromVerseTo: { viewModel.updateFromVerseTo($0) },
             updateToVerseTo: { viewModel.updateToVerseTo($0) },
             selectPlayUpTo: { viewModel.selectPlayUpTo($0) },
-            updatePlaybackRate: { viewModel.updatePlaybackRate(to: $0) },
             recitersViewController: { viewModel.recitersViewController() }
         )
     }
@@ -69,13 +67,11 @@ struct AdvancedAudioOptionsRootViewUI: View {
     @Binding var listRuns: Runs
     @Binding var verseDelay: VerseDelay
     @Binding var repetitionDelay: RepetitionDelay
-    let playbackRate: Float
     let dismiss: @MainActor @Sendable () -> Void
     let play: @MainActor @Sendable () -> Void
     let updateFromVerseTo: ItemAction<AyahNumber>
     let updateToVerseTo: ItemAction<AyahNumber>
     let selectPlayUpTo: (EndAtChoice) -> Void
-    let updatePlaybackRate: (Float) -> Void
     let recitersViewController: () -> UIViewController
 
     @Environment(\.navigator) var navigator: Navigator?
@@ -93,14 +89,6 @@ struct AdvancedAudioOptionsRootViewUI: View {
                             StaticViewControllerRepresentable(viewController: recitersViewController())
                         }
                     }
-                )
-
-                NoorMenuRow(
-                    title: l("audio.playback-speed"),
-                    image: .playbackSpeed,
-                    items: PlaybackSpeed.supportedRates,
-                    selection: playbackRateBinding,
-                    label: PlaybackSpeed.formatted
                 )
             }
 
@@ -155,14 +143,5 @@ struct AdvancedAudioOptionsRootViewUI: View {
                 action: play
             )
         }
-    }
-
-    // MARK: Private
-
-    private var playbackRateBinding: Binding<Float> {
-        Binding(
-            get: { playbackRate },
-            set: { updatePlaybackRate($0) }
-        )
     }
 }

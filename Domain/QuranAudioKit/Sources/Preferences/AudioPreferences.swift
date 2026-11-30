@@ -12,7 +12,10 @@ import QuranAudio
 public class AudioPreferences {
     // MARK: Lifecycle
 
-    private init() {}
+    /// My Stream plays every recitation at 1×, as its Android app does, so a speed saved by an earlier version goes.
+    private init() {
+        Preferences.shared.removeValueForKey(Self.audioPlaybackRateKey)
+    }
 
     // MARK: Public
 
