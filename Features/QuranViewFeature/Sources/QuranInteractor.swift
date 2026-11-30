@@ -118,6 +118,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         let noteService: NoteService
         #endif
         var tagAyah: QuranAyahTagger?
+        var shareCard: QuranAyahCardSharer?
         var choosePrint: QuranPrintChooser?
         var openAdvancedOptions: QuranAdvancedOptionsOpener?
         var openHelp: QuranAdvancedOptionsOpener?
@@ -561,6 +562,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         )
         #endif
         input.canTag = deps.tagAyah != nil
+        input.canShareCard = deps.shareCard != nil
         input.canShareText = ![.warsh, .qaloon].contains(readingPreferences.reading)
         let ayahMenuViewController = deps.ayahMenuBuilder.build(withListener: self, input: input)
         presenter?.presentAyahMenu(ayahMenuViewController, in: sourceView, at: point)
@@ -575,6 +577,18 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         presenter?.dismissPresentedViewController { [weak self] in
             if let presenter = self?.presenter {
                 tagAyah(ayah, presenter)
+            }
+        }
+    }
+
+    func shareCard(_ card: ShareableVerseCard) {
+        guard let shareCard = deps.shareCard else {
+            return
+        }
+        contentViewModel?.removeAyahMenuHighlight()
+        presenter?.dismissPresentedViewController { [weak self] in
+            if let presenter = self?.presenter {
+                shareCard(card, presenter)
             }
         }
     }

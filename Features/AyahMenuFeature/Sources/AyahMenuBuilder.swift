@@ -54,6 +54,9 @@ public struct AyahMenuInput {
     public var canTag = false
     /// Copy and Share read the Hafs text, so quran_android hides them on Warsh and Qaloon pages.
     public var canShareText = true
+    /// Shows My Stream's Share as image, which the listener answers in `shareCard(_:)`. It reads the same Hafs text,
+    /// so it hides with Copy and Share.
+    public var canShareCard = false
 
     // MARK: Internal
 
@@ -95,6 +98,7 @@ public struct AyahMenuBuilder {
             readingBookmark: input.readingBookmark,
             canTag: input.canTag,
             canShareText: input.canShareText,
+            canShareCard: input.canShareCard,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #else
@@ -107,6 +111,7 @@ public struct AyahMenuBuilder {
             noteService: container.noteService(),
             canTag: input.canTag,
             canShareText: input.canShareText,
+            canShareCard: input.canShareCard,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #endif

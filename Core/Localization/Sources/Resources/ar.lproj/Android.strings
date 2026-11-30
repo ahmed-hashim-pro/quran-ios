@@ -283,6 +283,7 @@
 "search_key" = "للبحث عن آية";
 "see_tafseer_of_verse" = "تفسير الآية تابع للآية %d (انقر للعرض).";
 "share_ayah" = "شارك رابط الآية";
+"share_ayah_card" = "شارك الآية صورة";
 "share_ayah_text" = "شارك نص الآية";
 "starting_page_label" = "أول الصفحة";
 "stop" = "إيقاف";

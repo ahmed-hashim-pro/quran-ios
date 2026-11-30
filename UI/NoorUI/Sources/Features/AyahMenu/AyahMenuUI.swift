@@ -24,10 +24,12 @@ public enum AyahMenuUI {
             share: AsyncAction?,
             showReadingBookmarkMenu: @escaping AsyncAction,
             tag: AsyncAction? = nil,
-            shareLink: AsyncAction? = nil
+            shareLink: AsyncAction? = nil,
+            shareCard: AsyncAction? = nil
         ) {
             self.tag = tag
             self.shareLink = shareLink
+            self.shareCard = shareCard
             self.play = play
             self.repeatVerses = repeatVerses
             self.bookmark = bookmark
@@ -49,10 +51,12 @@ public enum AyahMenuUI {
             copy: AsyncAction?,
             share: AsyncAction?,
             tag: AsyncAction? = nil,
-            shareLink: AsyncAction? = nil
+            shareLink: AsyncAction? = nil,
+            shareCard: AsyncAction? = nil
         ) {
             self.tag = tag
             self.shareLink = shareLink
+            self.shareCard = shareCard
             self.play = play
             self.repeatVerses = repeatVerses
             self.highlight = highlight
@@ -81,6 +85,8 @@ public enum AyahMenuUI {
         let share: AsyncAction?
         /// Shown only when the host app has a link that opens the ayah.
         let shareLink: AsyncAction?
+        /// Shown only when the host app draws share cards, as My Stream's Android does.
+        let shareCard: AsyncAction?
         /// Shown only when the app tags bookmarks, as quran_android does.
         let tag: AsyncAction?
         #if QURAN_SYNC

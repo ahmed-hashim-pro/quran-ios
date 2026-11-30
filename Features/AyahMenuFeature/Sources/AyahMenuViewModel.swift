@@ -42,11 +42,14 @@ public protocol AyahMenuListener: AnyObject {
     func showReadingBookmarkMenu(for ayah: AyahNumber, in sourceView: UIView, at point: CGPoint)
     #endif
     func tagVerses(_ verses: [AyahNumber])
+    func shareCard(_ card: ShareableVerseCard)
 }
 
 extension AyahMenuListener {
     /// Only menus built with `AyahMenuInput.canTag` offer tagging.
     public func tagVerses(_ verses: [AyahNumber]) {}
+    /// Only menus built with `AyahMenuInput.canShareCard` offer Share as image.
+    public func shareCard(_ card: ShareableVerseCard) {}
 }
 
 // MARK: - ViewModel
@@ -68,6 +71,7 @@ final class AyahMenuViewModel {
         #endif
         var canTag = false
         var canShareText = true
+        var canShareCard = false
         var shareLink: AyahShareLink?
         let quranContentStatePreferences = QuranContentStatePreferences.shared
     }
@@ -247,6 +251,7 @@ final class AyahMenuViewModel {
     var canTag: Bool { deps.canTag }
     var canShareText: Bool { deps.canShareText }
     var canShareLink: Bool { deps.shareLink != nil }
+    var canShareCard: Bool { deps.canShareCard && deps.canShareText }
 
     func tag() {
         logger.info("AyahMenu: tag. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
@@ -289,6 +294,21 @@ final class AyahMenuViewModel {
                 return
             }
             crasher.recordError(error, reason: "Failed to retrieve verse text for share")
+            listener?.showError(error)
+        }
+    }
+
+    /// My Stream's Share as image: the host draws the card from the verses' text, reference and shown translation.
+    func shareCard() async {
+        logger.info("AyahMenu: share card. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
+        do {
+            let card = try await deps.textRetriever.cardForVerses(deps.verses)
+            listener?.shareCard(card)
+        } catch {
+            if error.isCancelled {
+                return
+            }
+            crasher.recordError(error, reason: "Failed to retrieve verse text for the share card")
             listener?.showError(error)
         }
     }

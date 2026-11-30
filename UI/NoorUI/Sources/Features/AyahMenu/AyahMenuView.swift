@@ -221,6 +221,14 @@ private struct AyahMenuViewList: View {
                 MenuGroup {
                     Divider()
 
+                    // My Stream's Android puts Share as image first among its share actions.
+                    if let shareCard = dataObject.actions.shareCard {
+                        Row(title: lAndroid("share_ayah_card"), action: shareCard) {
+                            Image(systemName: "photo")
+                        }
+                        Divider()
+                            .padding(.leading)
+                    }
                     Row(title: l("ayah.menu.copy"), action: copy) {
                         Image(systemName: "doc.on.doc")
                     }

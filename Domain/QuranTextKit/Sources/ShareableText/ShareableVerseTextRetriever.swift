@@ -26,6 +26,15 @@ import QuranText
 import TranslationService
 import VerseTextPersistence
 
+/// quran_android's share card for the selected verses: the Arabic, marked with each verse's number when there are
+/// several, its reference, and the first translation the reader shows, when it shows translations.
+public struct ShareableVerseCard: Sendable, Equatable {
+    public let verses: [AyahNumber]
+    public let arabic: String
+    public let reference: String
+    public let translation: String?
+}
+
 public struct ShareableVerseTextRetriever {
     // MARK: Lifecycle
 
@@ -55,6 +64,14 @@ public struct ShareableVerseTextRetriever {
         return result + ["", versesSummary(verses)]
     }
 
+    public func cardForVerses(_ verses: [AyahNumber]) async throws -> ShareableVerseCard {
+        let texts = try await verses.asyncMap { try await shareableVersePersistence.textForVerse($0).text }
+        let arabic = verses.count > 1
+            ? zip(verses, texts).map { verse, text in "\(text) ﴿\(NumberFormatter.arabicNumberFormatter.format(verse.ayah))﴾" }.joined(separator: " ")
+            : texts.joined(separator: " ")
+        return try await ShareableVerseCard(verses: verses, arabic: arabic, reference: cardReference(verses), translation: firstTranslation(for: verses))
+    }
+
     // MARK: Private
 
     private let preferences = QuranContentStatePreferences.shared
@@ -74,6 +91,29 @@ public struct ShareableVerseTextRetriever {
                 return lFormat("quran.range", range.lowerBound.localizedName, range.upperBound.localizedName)
             }
             .joined(separator: l("list.separator"))
+    }
+
+    /// quran_android's sura_ayah_sharing_str for the first verse, with "–last" for a range in the same sura.
+    private func cardReference(_ verses: [AyahNumber]) -> String {
+        guard let first = verses.first else {
+            return ""
+        }
+        let reference = lFormat("sura_ayah_sharing_str", table: .android, first.sura.localizedName(), first.ayah)
+        guard let last = verses.last, last.sura == first.sura, last.ayah > first.ayah else {
+            return reference
+        }
+        return reference + "–" + NumberFormatter.shared.format(last.ayah)
+    }
+
+    private func firstTranslation(for verses: [AyahNumber]) async throws -> String? {
+        guard preferences.quranMode == .translation, let translation = try await selectedTranslations().first else {
+            return nil
+        }
+        let verseTexts = try await textService.textForVerses(verses, translations: [translation])
+        let text = verses
+            .compactMap { verseTexts[$0]?.translations.first.map(stringFromTranslationText) }
+            .joined(separator: " ")
+        return text.isEmpty ? nil : text
     }
 
     private func arabicText(for verse: AyahNumber) async throws -> String {

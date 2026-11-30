@@ -318,6 +318,7 @@ of Android. Are you sure you\'d like to use this path?";
 "search_key" = "Press the search key to look up a verse";
 "see_tafseer_of_verse" = "This ayah\'s tafseer is included with the tafseer of ayah %d (Click to expand).";
 "share_ayah" = "Share Ayah Link";
+"share_ayah_card" = "Share as image";
 "share_ayah_text" = "Share Ayah Text";
 "starting_page_label" = "Beginning of Page";
 "stop" = "Stop";

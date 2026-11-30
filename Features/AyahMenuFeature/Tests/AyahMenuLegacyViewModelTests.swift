@@ -103,6 +103,33 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
         XCTAssertTrue(shared.hasSuffix("Al-Fātihah, Ayah 1\n\n— via Host: https://example.com/ayah/2/255"))
     }
 
+    func test_shareCard_handsTheVersesTextReferenceAndRangeToTheListener() async throws {
+        let originalQuranMode = QuranContentStatePreferences.shared.quranMode
+        defer { QuranContentStatePreferences.shared.quranMode = originalQuranMode }
+        QuranContentStatePreferences.shared.quranMode = .arabic
+        let sut = makeSUT(
+            verses: [AyahNumber(quran: .hafsMadani1405, sura: 1, ayah: 1)!, AyahNumber(quran: .hafsMadani1405, sura: 1, ayah: 2)!],
+            quranFileURL: QuranResources.quranUthmaniV2Database,
+            canShareCard: true
+        )
+        let listener = ListenerSpy()
+        sut.listener = listener
+
+        XCTAssertTrue(sut.canShareCard)
+        await sut.shareCard()
+
+        let card = try XCTUnwrap(listener.sharedCard)
+        XCTAssertTrue(card.arabic.contains("﴿١﴾"))
+        XCTAssertTrue(card.arabic.contains("﴿٢﴾"))
+        XCTAssertTrue(card.reference.hasSuffix(": 1–2"))
+        XCTAssertNil(card.translation)
+    }
+
+    func test_shareCardIsOffUnlessTheMenuAsksForIt_andWhereTextCannotBeShared() {
+        XCTAssertFalse(makeSUT().canShareCard)
+        XCTAssertFalse(makeSUT(canShareCard: true, canShareText: false).canShareCard)
+    }
+
     func test_share_showsErrorWhenVerseTextIsUnavailable() async {
         let sut = makeSUT()
         let listener = ListenerSpy()
@@ -134,7 +161,9 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
         ],
         canTag: Bool = false,
         quranFileURL: URL? = nil,
-        shareLink: AyahShareLink? = nil
+        shareLink: AyahShareLink? = nil,
+        canShareCard: Bool = false,
+        canShareText: Bool = true
     ) -> AyahMenuViewModel {
         let unavailableDatabase = URL(fileURLWithPath: "/tmp/unavailable-quran-database")
         return AyahMenuViewModel(deps: .init(
@@ -148,6 +177,8 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
             notes: [],
             noteService: NoteService(persistence: persistence, analytics: AnalyticsLibrarySpy()),
             canTag: canTag,
+            canShareText: canShareText,
+            canShareCard: canShareCard,
             shareLink: shareLink
         ))
     }
@@ -195,6 +226,7 @@ private final class ListenerSpy: AyahMenuListener {
     private(set) var sharedLines: [String]?
     private(set) var shownErrors: [Error] = []
     private(set) var taggedVerses: [AyahNumber]?
+    private(set) var sharedCard: ShareableVerseCard?
 
     func dismissAyahMenu() {
         didDismiss = true
@@ -215,6 +247,10 @@ private final class ListenerSpy: AyahMenuListener {
     func deleteNotes(in verses: [AyahNumber]) async {}
     func tagVerses(_ verses: [AyahNumber]) {
         taggedVerses = verses
+    }
+
+    func shareCard(_ card: ShareableVerseCard) {
+        sharedCard = card
     }
 }
 #endif

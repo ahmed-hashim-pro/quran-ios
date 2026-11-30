@@ -180,6 +180,7 @@ final class LocalizationCatalogTests: XCTestCase {
         "reading_mode_day",
         "reading_mode_night",
         "reading_mode_sepia",
+        "share_ayah_card",
     ]
 
     private let englishFallbackKeys: Set<String> = [

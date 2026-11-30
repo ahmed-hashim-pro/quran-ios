@@ -44,6 +44,10 @@ final class AyahMenuViewController: UIViewController {
             share = { [weak self] in await self?.viewModel.share() }
         }
         let shareLink: AsyncAction? = viewModel.canShareLink ? { [weak self] in self?.viewModel.shareLink() } : nil
+        var shareCard: AsyncAction?
+        if viewModel.canShareCard {
+            shareCard = { [weak self] in await self?.viewModel.shareCard() }
+        }
         let actions = AyahMenuUI.Actions(
             play: { [weak self] in self?.viewModel.play() },
             repeatVerses: { [weak self] in self?.viewModel.repeatVerses() },
@@ -55,7 +59,8 @@ final class AyahMenuViewController: UIViewController {
             share: share,
             showReadingBookmarkMenu: { [weak self] in self?.viewModel.showReadingBookmarkMenu() },
             tag: tag,
-            shareLink: shareLink
+            shareLink: shareLink,
+            shareCard: shareCard
         )
         #else
         let tag: AsyncAction? = viewModel.canTag ? { [weak self] in self?.viewModel.tag() } : nil
@@ -66,6 +71,10 @@ final class AyahMenuViewController: UIViewController {
             share = { [weak self] in await self?.viewModel.share() }
         }
         let shareLink: AsyncAction? = viewModel.canShareLink ? { [weak self] in self?.viewModel.shareLink() } : nil
+        var shareCard: AsyncAction?
+        if viewModel.canShareCard {
+            shareCard = { [weak self] in await self?.viewModel.shareCard() }
+        }
         let actions = AyahMenuUI.Actions(
             play: { [weak self] in self?.viewModel.play() },
             repeatVerses: { [weak self] in self?.viewModel.repeatVerses() },
@@ -76,7 +85,8 @@ final class AyahMenuViewController: UIViewController {
             copy: copy,
             share: share,
             tag: tag,
-            shareLink: shareLink
+            shareLink: shareLink,
+            shareCard: shareCard
         )
         #endif
         let highlightingColor = viewModel.highlightingColor

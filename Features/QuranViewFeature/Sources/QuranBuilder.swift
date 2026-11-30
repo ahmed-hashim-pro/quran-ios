@@ -21,6 +21,7 @@ import NotesFeature
 #endif
 import QuranContentFeature
 import QuranKit
+import QuranTextKit
 import ReadingService
 import SearchFeature
 #if QURAN_SYNC
@@ -34,6 +35,9 @@ import WordPointerFeature
 
 /// Tags `ayah` in the app's own bookmark tags, presenting from `presenter`.
 public typealias QuranAyahTagger = @MainActor (_ ayah: AyahNumber, _ presenter: UIViewController) -> Void
+
+/// Shares `card` as an image, presenting from `presenter`, as My Stream's Android does from its ayah menu.
+public typealias QuranAyahCardSharer = @MainActor (_ card: ShareableVerseCard, _ presenter: UIViewController) -> Void
 
 /// Lets the user pick another print, presenting from `presenter`; `page` is the one being read.
 public typealias QuranPrintChooser = @MainActor (_ page: Page, _ presenter: UIViewController) -> Void
@@ -54,18 +58,20 @@ public protocol QuranReaderNavigating: AnyObject {
 public struct QuranBuilder {
     // MARK: Lifecycle
 
-    /// The ayah menu offers quran_android's Tag only when `tagAyah` is given, the More menu a print
-    /// choice only when `choosePrint` is, the reader's settings Advanced Options only when
-    /// `openAdvancedOptions` is, and the More menu Help only when `openHelp` is.
+    /// The ayah menu offers quran_android's Tag only when `tagAyah` is given and Share as image only when
+    /// `shareCard` is, the More menu a print choice only when `choosePrint` is, the reader's settings Advanced
+    /// Options only when `openAdvancedOptions` is, and the More menu Help only when `openHelp` is.
     public init(
         container: AppDependencies,
         tagAyah: QuranAyahTagger? = nil,
+        shareCard: QuranAyahCardSharer? = nil,
         choosePrint: QuranPrintChooser? = nil,
         openAdvancedOptions: QuranAdvancedOptionsOpener? = nil,
         openHelp: QuranAdvancedOptionsOpener? = nil
     ) {
         self.container = container
         self.tagAyah = tagAyah
+        self.shareCard = shareCard
         self.choosePrint = choosePrint
         self.openAdvancedOptions = openAdvancedOptions
         self.openHelp = openHelp
@@ -132,6 +138,7 @@ public struct QuranBuilder {
         )
         #endif
         interactorDeps.tagAyah = tagAyah
+        interactorDeps.shareCard = shareCard
         interactorDeps.choosePrint = choosePrint
         interactorDeps.openAdvancedOptions = openAdvancedOptions
         interactorDeps.openHelp = openHelp
@@ -147,6 +154,7 @@ public struct QuranBuilder {
 
     let container: AppDependencies
     let tagAyah: QuranAyahTagger?
+    let shareCard: QuranAyahCardSharer?
     let choosePrint: QuranPrintChooser?
     let openAdvancedOptions: QuranAdvancedOptionsOpener?
     let openHelp: QuranAdvancedOptionsOpener?
