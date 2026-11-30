@@ -57,6 +57,17 @@ public struct GRDBWordFramePersistence: WordFramePersistence, AyahMarkerPersiste
         }
     }
 
+    /// Glyphs on each page, a word apiece plus each ayah's end marker: the measure of how much text a page holds.
+    public func glyphCountsPerPage() async throws -> [Int: Int] {
+        try await db.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT page_number, COUNT(*) FROM glyphs GROUP BY page_number"
+            )
+            return Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, Int) in (row[0], row[1]) })
+        }
+    }
+
     // MARK: Internal
 
     /// The existing glyph fallback, exposed internally for resource integration checks.

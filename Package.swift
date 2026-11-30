@@ -922,6 +922,7 @@ private func featuresTargets() -> [[Target]] {
 
         target(type, name: "QuranViewFeature", dependencies: [
             "Crashing",
+            "Preferences",
             "UIx",
             "AudioBannerFeature",
             "AudioDownloadsFeature",

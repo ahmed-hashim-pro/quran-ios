@@ -4,11 +4,12 @@ import XCTest
 
 @MainActor
 final class QuranViewReadingModeBarTests: XCTestCase {
-    func test_floatsCenteredSixteenPointsAboveTheAudioBar() {
+    func test_spansTheScreenEightPointsAboveTheAudioBar() {
         let context = makeReader()
 
-        XCTAssertEqual(context.bar.frame.maxY, context.audioView.frame.minY - 16)
-        XCTAssertEqual(context.bar.frame.midX, context.sut.bounds.midX)
+        XCTAssertEqual(context.bar.frame.maxY, context.audioView.frame.minY - 8)
+        XCTAssertEqual(context.bar.frame.minX, 0)
+        XCTAssertEqual(context.bar.frame.width, context.sut.bounds.width)
     }
 
     func test_hidesAndShowsWithTheBars() {
@@ -50,7 +51,7 @@ final class QuranViewReadingModeBarTests: XCTestCase {
     func test_bottomBarsHeightReachesTheTopOfTheReadingModes() {
         let context = makeReader()
 
-        XCTAssertEqual(context.sut.bottomBarsHeight, Self.audioBarHeight + 16 + Self.barHeight)
+        XCTAssertEqual(context.sut.bottomBarsHeight, Self.audioBarHeight + 8 + Self.barHeight)
     }
 
     func test_followsANewAudioBar() {
@@ -61,7 +62,7 @@ final class QuranViewReadingModeBarTests: XCTestCase {
         context.sut.addAudioBannerView(newAudioView)
         context.retainedWindow.layoutIfNeeded()
 
-        XCTAssertEqual(context.bar.frame.maxY, newAudioView.frame.minY - 16)
+        XCTAssertEqual(context.bar.frame.maxY, newAudioView.frame.minY - 8)
     }
 
     // MARK: Private
@@ -85,10 +86,7 @@ final class QuranViewReadingModeBarTests: XCTestCase {
         audioView.heightAnchor.constraint(equalToConstant: Self.audioBarHeight).isActive = true
         sut.addAudioBannerView(audioView)
         let bar = UIView()
-        NSLayoutConstraint.activate([
-            bar.widthAnchor.constraint(equalToConstant: 200),
-            bar.heightAnchor.constraint(equalToConstant: Self.barHeight),
-        ])
+        bar.heightAnchor.constraint(equalToConstant: Self.barHeight).isActive = true
         sut.addReadingModeBarView(bar)
         window.layoutIfNeeded()
         return ReaderContext(retainedWindow: window, sut: sut, audioView: audioView, bar: bar)

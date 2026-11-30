@@ -9,6 +9,7 @@
 import AdvancedAudioOptionsFeature
 import Analytics
 import BatchDownloader
+import Combine
 import Crashing
 import Foundation
 import Localization
@@ -96,6 +97,18 @@ public final class AudioBannerViewModel: ObservableObject {
             verseDelay: AudioPreferences.shared.verseDelay,
             repetitionDelay: AudioPreferences.shared.repetitionDelay
         )
+    }
+
+    /// True while a recitation plays, not while it is paused: My Stream's auto page turn gives way to it.
+    public var isReciting: Bool {
+        if case .playing = playingState { true } else { false }
+    }
+
+    public var isRecitingPublisher: AnyPublisher<Bool, Never> {
+        $playingState
+            .map { if case .playing = $0 { true } else { false } }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
     /// quran_android's Home Read & listen: once the reader is up, Play the open page once, streamed so

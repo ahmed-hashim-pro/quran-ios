@@ -99,20 +99,57 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         pinReadingModeBar()
     }
 
-    /// quran_android floats the reading modes over the page, centered 16 points above the audio bar,
-    /// and moves them with the bars.
+    /// My Stream's Android gives the reading modes a bar of their own across the screen, just above the audio
+    /// bar, and moves it with the bars.
     func addReadingModeBarView(_ barView: UIView) {
         readingModeBarView = barView
         addAutoLayoutSubview(barView)
-        NSLayoutConstraint.activate([
-            barView.centerXAnchor.constraint(equalTo: centerXAnchor),
-            barView.leadingAnchor.constraint(
-                greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor,
-                constant: Self.readingModeBarSpacing
-            ),
-        ])
+        barView.vc.horizontalEdges()
         pinReadingModeBar()
         updateReadingModeBarVisibility()
+    }
+
+    // MARK: - Auto Page Turn
+
+    /// The time line runs along the top of the page, the pill sits at the foot with the Paused chip above it.
+    func addAutoTurnViews(timeLine: UIView, pausedChip: UIView, pill: UIView) {
+        for view in [timeLine, pausedChip, pill] {
+            addAutoLayoutSubview(view)
+            view.isHidden = true
+        }
+        autoTurnPillView = pill
+        autoTurnTimeLineView = timeLine
+        autoTurnPausedChipView = pausedChip
+        timeLine.vc.horizontalEdges()
+        NSLayoutConstraint.activate([
+            timeLine.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
+            pill.centerXAnchor.constraint(equalTo: centerXAnchor),
+            pill.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor),
+            pill.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -Self.autoTurnPillSpacing),
+            pausedChip.centerXAnchor.constraint(equalTo: centerXAnchor),
+            pausedChip.bottomAnchor.constraint(equalTo: pill.topAnchor, constant: -Self.autoTurnPillSpacing),
+        ])
+    }
+
+    func setAutoTurnShown(_ shown: Bool, paused: Bool) {
+        autoTurnTimeLineView?.isHidden = !shown
+        autoTurnPillView?.isHidden = !shown
+        autoTurnPausedChipView?.isHidden = !(shown && paused)
+    }
+
+    /// Glides a page taller than the screen, as in landscape, from its top (0) to its bottom (1).
+    func scrollPage(toFraction fraction: Double) {
+        guard let scrollView = contentScrollView() else {
+            return
+        }
+        let inset = scrollView.adjustedContentInset
+        let top = -inset.top
+        let bottom = scrollView.contentSize.height - scrollView.bounds.height + inset.bottom
+        guard bottom - top > 1 else {
+            return
+        }
+        let y = top + (bottom - top) * CGFloat(min(1, max(0, fraction)))
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: false)
     }
 
     func setBarsHidden(_ hidden: Bool, animated: Bool = false, completion: (() -> Void)? = nil) {
@@ -218,7 +255,8 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
 
     @objc
     func onViewTapped(_ sender: UITapGestureRecognizer) {
-        for bar in [audioView, translationStripView, readingModeBarView].compactMap({ $0 }) where bar.isUserInteractionEnabled {
+        let bars = [audioView, translationStripView, readingModeBarView, autoTurnPillView]
+        for bar in bars.compactMap({ $0 }) where bar.isUserInteractionEnabled && !bar.isHidden {
             if bar.bounds.contains(sender.location(in: bar)) {
                 return
             }
@@ -254,12 +292,16 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     private let tapGesture = UITapGestureRecognizer()
     private let swipeDownFromTopGesture = UIPanGestureRecognizer()
     private let topEdgeSwipeHeight: CGFloat = 32
-    private static let readingModeBarSpacing: CGFloat = 16
+    private static let readingModeBarSpacing: CGFloat = 8
+    private static let autoTurnPillSpacing: CGFloat = 16
 
     private var audioView: UIView?
     private var translationStripView: UIView?
     private var readingModeBarView: UIView?
     private var readingModeBarBottom: NSLayoutConstraint?
+    private var autoTurnPillView: UIView?
+    private var autoTurnTimeLineView: UIView?
+    private var autoTurnPausedChipView: UIView?
     private var translationStripShown = false
     private var navigationBarHidden = false
     private var audioBarHidden = false

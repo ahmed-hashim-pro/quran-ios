@@ -32,6 +32,7 @@ public struct ImageDataService {
         self.imagesURL = imagesURL
         let persistence = GRDBWordFramePersistence(fileURL: ayahInfoDatabase)
         self.persistence = persistence
+        glyphPersistence = persistence
         ayahMarkerPersistence = ayahMarkerURL.map {
             GRDBWordFramePersistence(fileURL: $0)
         } ?? persistence
@@ -45,6 +46,11 @@ public struct ImageDataService {
 
     public func ayahNumbers(_ page: Page) async throws -> [AyahNumberLocation] {
         try await ayahMarkerPersistence.ayahNumbers(page)
+    }
+
+    /// How much text each page of the print holds, counted in glyphs, keyed by page number.
+    public func glyphCountsPerPage() async throws -> [Int: Int] {
+        try await glyphPersistence.glyphCountsPerPage()
     }
 
     public func imageForPage(_ page: Page) async throws -> ImagePage {
@@ -77,6 +83,7 @@ public struct ImageDataService {
 
     private let processor = WordFrameProcessor()
     private let persistence: WordFramePersistence
+    private let glyphPersistence: GRDBWordFramePersistence
     private let ayahMarkerPersistence: AyahMarkerPersistence
     private let imagesURL: URL
 

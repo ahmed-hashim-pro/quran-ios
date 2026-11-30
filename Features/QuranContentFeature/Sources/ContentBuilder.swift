@@ -42,6 +42,11 @@ public struct ContentBuilder {
         return (viewController, viewModel)
     }
 
+    /// How much text each page of the print being read holds, keyed by page number; nil when unknown.
+    public func glyphCountsPerPage() async -> [Int: Int]? {
+        await ContentImageBuilder(container: container, overlayService: overlayService).glyphCountsPerPage()
+    }
+
     // MARK: Private
 
     private let container: AppDependencies

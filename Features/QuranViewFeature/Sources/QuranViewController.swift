@@ -143,6 +143,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        interactor.stopAutoTurnQuietly()
         crashContext.clearActiveList(owner: "quran_translation")
         navigationController?.setNavigationBarHidden(false, animated: animated)
         setOuterTabBarHiddenForIOS26(false, animated: animated)
@@ -183,6 +184,9 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     // MARK: - Quran View Delegate
 
     func onQuranViewTapped(_ quranView: QuranView) {
+        if interactor.autoTurnUsesPageTap() {
+            return
+        }
         // As on quran_android, page taps leave the bars alone in focus mode.
         if interactor.contentStatus == nil && quranView.contentView != nil && !interactor.isFocusModeOn {
             setBarsHidden(!statusBarHidden)
@@ -190,7 +194,10 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     }
 
     func onQuranViewSwipedDownFromTop(_ quranView: QuranView) {
-        setBarsHidden(false)
+        // Auto turn keeps the page clear, as on My Stream's Android.
+        if interactor.autoTurn?.isActive != true {
+            setBarsHidden(false)
+        }
     }
 
     // MARK: - Reader Modes
@@ -219,6 +226,30 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         addChild(viewController)
         quranView?.addReadingModeBarView(viewController.view)
         viewController.didMove(toParent: self)
+    }
+
+    func presentAutoTurn(_ controller: AutoTurnController) {
+        let views = AutoTurnOverlayBuilder.build(controller: controller)
+        for child in [views.timeLine, views.pausedChip, views.pill] {
+            addChild(child)
+        }
+        quranView?.addAutoTurnViews(timeLine: views.timeLine.view, pausedChip: views.pausedChip.view, pill: views.pill.view)
+        for child in [views.timeLine, views.pausedChip, views.pill] {
+            child.didMove(toParent: self)
+        }
+        controller.$state
+            .sink { [weak self] state in
+                self?.quranView?.setAutoTurnShown(state != .idle, paused: state == .paused)
+            }
+            .store(in: &cancellables)
+    }
+
+    func setAutoTurnChromeVisible(_ visible: Bool) {
+        setBarsHidden(!visible)
+    }
+
+    func scrollPage(toFraction fraction: Double) {
+        quranView?.scrollPage(toFraction: fraction)
     }
 
     // MARK: - View Controllable
@@ -576,6 +607,9 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     @objc
     private func backTapped() {
+        if interactor.autoTurnUsesBack() {
+            return
+        }
         navigationController?.popViewController(animated: true)
     }
 

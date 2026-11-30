@@ -80,6 +80,9 @@ protocol QuranPresentable: UIViewController {
     func presentQuranContent(_ viewController: ContentViewController)
     func presentTranslationStrip(_ viewController: UIViewController)
     func presentReadingModeBar(_ viewController: UIViewController)
+    func presentAutoTurn(_ controller: AutoTurnController)
+    func setAutoTurnChromeVisible(_ visible: Bool)
+    func scrollPage(toFraction fraction: Double)
     func presentTranslationsSelection(_ viewController: UIViewController)
     func presentGoTo(_ viewController: UIViewController)
     func presentAudioManager(_ viewController: UIViewController)
@@ -243,6 +246,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         // quran_android's settings list Translations whichever mode the reader is in.
         state.translationsSelection = .alwaysOn
         state.focusMode = .alwaysOn
+        state.autoTurn = autoTurn == nil ? .alwaysOff : .conditional
         state.advancedOptions = deps.openAdvancedOptions == nil ? .alwaysOff : .alwaysOn
         state.help = deps.openHelp == nil ? .alwaysOff : .alwaysOn
         let model = MoreMenuModel(isWordPointerActive: isWordPointerActive, isFocusModeActive: isFocusModeOn, state: state)
@@ -251,6 +255,9 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
 
     func onQuranModeUpdated() {
+        if quranMode == .translation {
+            autoTurn?.stopQuietly()
+        }
         presenter?.setVisiblePages(visiblePages)
         presenter?.setQuranMode(quranMode)
         let noTranslationsSelected = selectedTranslationsPreferences.selectedTranslationIds.isEmpty
@@ -307,6 +314,13 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             if let presenter = self?.presenter {
                 openHelp(presenter)
             }
+        }
+    }
+
+    /// My Stream's Android More menu Auto page turn, the same as the reading bar's button.
+    func onAutoTurnTapped() {
+        presenter?.dismissPresentedViewController { [weak self] in
+            self?.autoTurn?.onStartRequested()
         }
     }
 
@@ -535,6 +549,8 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     func presentAyahMenu(in sourceView: UIView, at point: CGPoint, verses: [AyahNumber]) {
         logger.info("Quran: present ayah menu, verses: \(verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
+        // A long press on an ayah holds the page while auto turn runs.
+        autoTurn?.pauseIfRunning()
         #if QURAN_SYNC
         let colorHighlights = deps.overlayService.overlays.colorHighlights
         let bookmarkedVerses = Set(deps.annotationsObserver.collections.flatMap { collection in
@@ -597,6 +613,25 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         logger.info("Quran: dismiss ayah menu")
         presenter?.dismissPresentedViewController(completion: nil)
         contentViewModel?.removeAyahMenuHighlight()
+    }
+
+    // MARK: - Auto Page Turn
+
+    /// Set once the content loads; the reading bar's button and the More menu row start it.
+    private(set) var autoTurn: AutoTurnController?
+
+    /// A tap on the page pauses or carries on while auto turn runs, instead of showing the bars.
+    func autoTurnUsesPageTap() -> Bool {
+        autoTurn?.onPageTapped() ?? false
+    }
+
+    /// Back while auto turn runs stops it and stays on the page reached.
+    func autoTurnUsesBack() -> Bool {
+        autoTurn?.onBackRequested() ?? false
+    }
+
+    func stopAutoTurnQuietly() {
+        autoTurn?.stopQuietly()
     }
 
     // MARK: - Word Pointer
@@ -704,6 +739,9 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     private var wordPointer: WordPointerViewController?
 
     private var visiblePageCancellable: AnyCancellable?
+    private var recitationCancellable: AnyCancellable?
+    /// The pages auto turn last timed, so only a real page change starts the time again.
+    private var autoTurnPages: [Page] = []
     private var markerPopup = QuranMarkerPopup()
     /// Search holds its navigator weakly.
     private var searchNavigator: ReaderSearchNavigator?
@@ -732,6 +770,10 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     private func setVisiblePages(_ pages: [Page]) {
         logger.info("Quran: set visible pages \(pages)")
+        if pages != autoTurnPages {
+            autoTurnPages = pages
+            autoTurn?.onPageShown()
+        }
         presenter?.setVisiblePages(pages)
         showPageBookmarkIfNeeded(for: pages)
         if let marker = markerPopup.marker(forVisiblePages: pages), contentStatePreferences.displayMarkerPopup {
@@ -746,6 +788,10 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         )
         audioBanner = viewModel
         presenter?.presentAudioBanner(viewController)
+        recitationCancellable = viewModel.isRecitingPublisher
+            .filter { $0 }
+            .sink { [weak self] _ in self?.autoTurn?.onRecitationStarted() }
+        presentAutoTurnIfNeeded()
         if input.autoPlay, !didPlayOnOpen {
             didPlayOnOpen = true
             viewModel.playOnOpen()
@@ -774,7 +820,39 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             return
         }
         hasReadingModeBar = true
-        presenter?.presentReadingModeBar(ReadingModeBarBuilder.build())
+        presenter?.presentReadingModeBar(ReadingModeBarBuilder.build(autoTurn: autoTurn))
+    }
+
+    private func presentAutoTurnIfNeeded() {
+        guard autoTurn == nil else {
+            return
+        }
+        let contentBuilder = deps.contentBuilder
+        let controller = AutoTurnController(host: AutoTurnHost(
+            visiblePages: { [weak self] in self?.visiblePages.map(\.pageNumber).sorted() ?? [] },
+            turnToNextPage: { [weak self] in self?.turnToNextPage() ?? false },
+            setChromeVisible: { [weak self] in self?.presenter?.setAutoTurnChromeVisible($0) },
+            isRecitationPlaying: { [weak self] in self?.audioBanner?.isReciting ?? false },
+            loadWordsPerPage: { await contentBuilder.glyphCountsPerPage() },
+            scrollPage: { [weak self] in self?.presenter?.scrollPage(toFraction: $0) },
+            showMessage: { [weak self] in self?.presenter?.showMarkerPopup($0) },
+            presentSheet: { [weak self] sheet in
+                self?.presenter?.dismissPresentedViewController {
+                    self?.presenter?.present(sheet, animated: true)
+                }
+            }
+        ))
+        autoTurn = controller
+        presenter?.presentAutoTurn(controller)
+    }
+
+    /// The next page after the last one showing, or false at the end of the Mushaf.
+    private func turnToNextPage() -> Bool {
+        guard let next = visiblePages.max()?.next else {
+            return false
+        }
+        contentViewModel?.navigate(to: next)
+        return true
     }
 
     private func restoreWordPointerIfNeeded() {

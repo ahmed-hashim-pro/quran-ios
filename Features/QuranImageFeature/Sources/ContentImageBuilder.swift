@@ -93,6 +93,30 @@ public struct ContentImageBuilder {
 
     #endif
 
+    /// Glyphs on each page of the print being read, keyed by page number, or nil where the print has no glyph
+    /// table (line pages) or its files are missing.
+    public func glyphCountsPerPage() async -> [Int: Int]? {
+        let reading = ReadingPreferences.shared.reading
+        guard !reading.usesLinePages else {
+            return nil
+        }
+        let remoteDirectory = container.remoteResources?.resource(for: reading)?.downloadDestination.url
+        guard let directory = remoteDirectory ?? Bundle.main.url(forResource: reading.localPath, withExtension: nil) else {
+            return nil
+        }
+        let database = reading.ayahInfoDatabase(in: directory)
+        guard FileManager.default.fileExists(atPath: database.path) else {
+            return nil
+        }
+        let service = ImageDataService(ayahInfoDatabase: database, imagesURL: reading.imagesDirectory(in: directory), ayahMarkerURL: nil)
+        do {
+            return try await service.glyphCountsPerPage()
+        } catch {
+            logger.error("Images: couldn't count glyphs per page for \(reading): \(error)")
+            return nil
+        }
+    }
+
     // MARK: Internal
 
     static func buildImageDataService(reading: Reading, container: AppDependencies) -> ImageDataService {

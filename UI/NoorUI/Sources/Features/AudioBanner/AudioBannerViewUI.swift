@@ -92,7 +92,7 @@ public struct AudioBannerViewUI: View {
         }
         .font(.title2)
         .frame(maxWidth: maxWidth)
-        .audioBannerBackground()
+        .readerBarBackground()
     }
 }
 
@@ -317,19 +317,6 @@ private struct ConfirmingDownload: View {
     }
 }
 
-private struct BannerBackground: View {
-    let color: Color
-    @ScaledMetric private var cornerRadius = Dimensions.cornerRadius
-
-    var body: some View {
-        color
-            .background(.thinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-            .ignoresSafeArea(edges: [.bottom, .leading, .trailing])
-            .shadow(color: .label.opacity(0.33), radius: 2)
-    }
-}
-
 private extension View {
     @ViewBuilder
     func readyToPlayBackground(isPressed: Bool) -> some View {
@@ -341,16 +328,6 @@ private extension View {
             }
         } else {
             background(BannerBackground(color: isPressed ? .systemFill : Color.clear))
-        }
-    }
-
-    @ViewBuilder
-    func audioBannerBackground() -> some View {
-        if #available(iOS 26.1, *) {
-            glassEffect(in: .capsule)
-                .padding(.horizontal)
-        } else {
-            background(BannerBackground(color: .clear))
         }
     }
 }
