@@ -24,7 +24,8 @@ import ViewConstrainer
 
 @MainActor
 protocol QuranViewDelegate: AnyObject {
-    func onQuranViewTapped(_ quranView: QuranView)
+    /// `point`: where, in the window.
+    func onQuranViewTapped(_ quranView: QuranView, at point: CGPoint)
     func onQuranViewSwipedDownFromTop(_ quranView: QuranView)
 }
 
@@ -272,7 +273,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
                 return
             }
         }
-        delegate?.onQuranViewTapped(self)
+        delegate?.onQuranViewTapped(self, at: sender.location(in: nil))
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

@@ -3,6 +3,7 @@
 //  QuranEngine
 //
 
+import QuranAnnotations
 import QuranKit
 import UIKit
 
@@ -21,10 +22,12 @@ public struct QuranVoiceFollow {
         reciteFromHere: @escaping @MainActor (AyahNumber) -> Void,
         ayahPicked: @escaping @MainActor (AyahNumber) -> Void,
         pagesShown: @escaping @MainActor ([Page]) -> Void,
-        pageTapped: @escaping @MainActor () -> Bool,
+        pageTapped: @escaping @MainActor (Word?, CGPoint) -> Bool,
+        hiddenLinePress: @escaping @MainActor (Word?, Bool) -> Bool,
         backTapped: @escaping @MainActor () -> Bool,
         recitationStarted: @escaping @MainActor () -> Void,
         autoTurnStarted: @escaping @MainActor () -> Void,
+        readerShown: @escaping @MainActor () -> Void,
         readerLeaving: @escaping @MainActor () -> Void
     ) {
         self.isAvailable = isAvailable
@@ -36,9 +39,11 @@ public struct QuranVoiceFollow {
         self.ayahPicked = ayahPicked
         self.pagesShown = pagesShown
         self.pageTapped = pageTapped
+        self.hiddenLinePress = hiddenLinePress
         self.backTapped = backTapped
         self.recitationStarted = recitationStarted
         self.autoTurnStarted = autoTurnStarted
+        self.readerShown = readerShown
         self.readerLeaving = readerLeaving
     }
 
@@ -57,12 +62,18 @@ public struct QuranVoiceFollow {
     public var ayahPicked: @MainActor (AyahNumber) -> Void
     /// Other pages are on screen, by voice follow's own turn or by hand.
     public var pagesShown: @MainActor ([Page]) -> Void
-    /// A tap on the page; true when voice follow used it, to pause or carry on.
-    public var pageTapped: @MainActor () -> Bool
+    /// A tap on the page, on the word there if any, at a point in the window; true when voice follow used it, to
+    /// open a mark's card, pause or carry on.
+    public var pageTapped: @MainActor (Word?, CGPoint) -> Bool
+    /// A press and hold on the page began on the word there if any, or ended (nil, false); true when voice follow
+    /// took it to show a hidden line, and then no ayah menu opens.
+    public var hiddenLinePress: @MainActor (Word?, Bool) -> Bool
     /// Back; true when voice follow used it, to stop and keep the reader open.
     public var backTapped: @MainActor () -> Bool
     public var recitationStarted: @MainActor () -> Void
     public var autoTurnStarted: @MainActor () -> Void
+    /// The reader is on screen again (opened, or back from a screen over it): voice follow may load its model ahead.
+    public var readerShown: @MainActor () -> Void
     /// Leaving the reader or switching to the translation view: voice follow stops quietly.
     public var readerLeaving: @MainActor () -> Void
 }
@@ -83,6 +94,8 @@ public final class QuranVoiceFollowReader {
         presenter: @escaping () -> UIViewController?,
         setOverlay: @escaping (UIViewController) -> Void,
         showMessage: @escaping (String) -> Void,
+        setCheck: @escaping (VoiceCheckOverlay?) -> Void,
+        play: @escaping (AyahNumber) -> Void,
         loadPageRows: @escaping () async -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)]?
     ) {
         self.quran = quran
@@ -95,6 +108,8 @@ public final class QuranVoiceFollowReader {
         presenterProvider = presenter
         setOverlayAction = setOverlay
         showMessageAction = showMessage
+        setCheckAction = setCheck
+        playAction = play
         self.loadPageRows = loadPageRows
     }
 
@@ -156,6 +171,16 @@ public final class QuranVoiceFollowReader {
         showMessageAction(text)
     }
 
+    /// Checking a recitation: its marks and the words hidden ahead on the pages, or nil to clear them.
+    public func setCheck(_ check: VoiceCheckOverlay?) {
+        setCheckAction(check)
+    }
+
+    /// Plays `ayah` alone, with the reader's reciter.
+    public func play(_ ayah: AyahNumber) {
+        playAction(ayah)
+    }
+
     /// Every ayah's glyph rows on each page of this print, or nil where the print has none.
     public func pageRows() async -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)]? {
         await loadPageRows()
@@ -171,5 +196,7 @@ public final class QuranVoiceFollowReader {
     private let presenterProvider: () -> UIViewController?
     private let setOverlayAction: (UIViewController) -> Void
     private let showMessageAction: (String) -> Void
+    private let setCheckAction: (VoiceCheckOverlay?) -> Void
+    private let playAction: (AyahNumber) -> Void
     private let loadPageRows: () async -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)]?
 }

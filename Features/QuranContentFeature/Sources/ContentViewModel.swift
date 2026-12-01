@@ -28,6 +28,8 @@ public protocol ContentListener: AnyObject {
     func userWillBeginDragScroll()
     func contentViewDidChangeVisiblePage()
     func presentAyahMenu(in sourceView: UIView, at point: CGPoint, verses: [AyahNumber])
+    /// A press and hold began on `word` (`began`), or ended; true when the host took it instead of the ayah menu.
+    func pressUsed(on word: Word?, began: Bool) -> Bool
     #if QURAN_SYNC
     func presentReadingBookmarkMenu(for page: Page, in sourceView: UIView, at rect: CGRect)
     #endif
@@ -148,6 +150,11 @@ public final class ContentViewModel: ObservableObject {
         overlays.pointedWord = word
     }
 
+    /// My Stream's voice follow checking a recitation: its marks and the words hidden ahead.
+    public func showVoiceCheck(_ check: VoiceCheckOverlay?) {
+        overlays.voiceCheck = check
+    }
+
     /// My Stream's voice follow: the ayah being recited and, with Mark each word, the word in it.
     public func highlightRecitation(ayah: AyahNumber?, word: Word?) {
         if ayah != nil {
@@ -222,6 +229,10 @@ public final class ContentViewModel: ObservableObject {
 
     func onViewLongPressCancelled() {
         longPressData = nil
+    }
+
+    func onViewPressUsed(on word: Word?, began: Bool) -> Bool {
+        listener?.pressUsed(on: word, began: began) ?? false
     }
 
     func onUserWillBeginDragScroll() {

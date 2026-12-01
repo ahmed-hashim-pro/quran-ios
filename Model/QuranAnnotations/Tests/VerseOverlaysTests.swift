@@ -119,4 +119,43 @@ final class VerseOverlaysRecitationTests: XCTestCase {
         XCTAssertNil(after.verseToScrollTo(comparingTo: before))
         XCTAssertNil(after.firstScrollingVerse())
     }
+
+    func test_voiceCheck_keepsThePagesMarksAndHidesWhatComesAfterItsFirstHiddenWord() {
+        let pages = Quran.hafsMadani1405.pages
+        let here = pages[1].verses[1]
+        let before = pages[0].firstVerse
+        let after = pages[2].firstVerse
+        var overlays = VerseOverlays()
+        overlays.voiceCheck = VoiceCheckOverlay(
+            marks: [Word(verse: before, wordNumber: 1), Word(verse: here, wordNumber: 2)],
+            tajweedMarks: [Word(verse: here, wordNumber: 3)],
+            hideFrom: Word(verse: here, wordNumber: 4),
+            peek: Word(verse: after, wordNumber: 1)
+        )
+
+        let earlier = overlays.restricted(to: pages[0]).voiceCheck
+        XCTAssertEqual(earlier?.marks, [Word(verse: before, wordNumber: 1)])
+        XCTAssertNil(earlier?.hideFrom)
+
+        let page = overlays.restricted(to: pages[1]).voiceCheck
+        XCTAssertEqual(page?.marks, [Word(verse: here, wordNumber: 2)])
+        XCTAssertEqual(page?.tajweedMarks, [Word(verse: here, wordNumber: 3)])
+        XCTAssertEqual(page?.hides(Word(verse: here, wordNumber: 3)), false)
+        XCTAssertEqual(page?.hides(Word(verse: here, wordNumber: 4)), true)
+        XCTAssertNil(page?.peek)
+
+        // a later page is hidden whole, the same however the place moves on before it
+        let later = overlays.restricted(to: pages[2]).voiceCheck
+        XCTAssertEqual(later?.hides(Word(verse: after, wordNumber: 1)), true)
+        XCTAssertEqual(later?.peek, Word(verse: after, wordNumber: 1))
+        overlays.voiceCheck?.hideFrom = Word(verse: here, wordNumber: 5)
+        XCTAssertEqual(overlays.restricted(to: pages[2]).voiceCheck, later)
+    }
+
+    func test_voiceCheck_aWordWithoutItsOwnBoxHidesFromTheNextAyah() {
+        let verses = Quran.hafsMadani1405.pages[1].verses
+        let check = VoiceCheckOverlay(hideFrom: Word(verse: verses[0], wordNumber: Int.max))
+        XCTAssertFalse(check.hides(Word(verse: verses[0], wordNumber: 9)))
+        XCTAssertTrue(check.hides(Word(verse: verses[1], wordNumber: 1)))
+    }
 }

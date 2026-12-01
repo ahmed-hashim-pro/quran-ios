@@ -34,6 +34,8 @@ public struct VerseOverlays: Equatable {
     public var recitingVerse: AyahNumber?
     /// And with Mark each word on, the word inside it.
     public var recitedWord: Word?
+    /// And checking a recitation, its marks and the words hidden ahead.
+    public var voiceCheck: VoiceCheckOverlay?
 }
 
 extension VerseOverlays {
@@ -49,6 +51,7 @@ extension VerseOverlays {
         overlays.pointedWord = pointedWord.flatMap { $0.verse.page == page ? $0 : nil }
         overlays.recitingVerse = recitingVerse.flatMap { $0.page == page ? $0 : nil }
         overlays.recitedWord = recitedWord.flatMap { $0.verse.page == page ? $0 : nil }
+        overlays.voiceCheck = voiceCheck?.restricted(to: page)
         #if QURAN_SYNC
         overlays.collectionVerses = collectionVerses.filter { $0.page == page }
         overlays.readingBookmarks = readingBookmarks.filter { bookmark in

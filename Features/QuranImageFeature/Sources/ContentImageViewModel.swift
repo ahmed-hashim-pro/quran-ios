@@ -68,7 +68,8 @@ class ContentImageViewModel: ObservableObject {
             wordFrames: imagePage?.wordFrames ?? WordFrameCollection(frames: []),
             verseHighlights: overlays.versesByHighlights().mapValues { Color($0) },
             wordHighlight: overlays.pointedWord,
-            recitedWord: overlays.recitedWord
+            recitedWord: overlays.recitedWord,
+            voiceCheck: overlays.voiceCheck
         )
     }
 

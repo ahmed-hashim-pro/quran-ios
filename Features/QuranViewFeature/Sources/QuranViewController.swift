@@ -141,6 +141,12 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         updateSupportedOrientations()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // as My Stream's Android does on every resume, back from search or another screen over the reader too
+        interactor.voiceFollowReaderShown()
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         interactor.stopAutoTurnQuietly()
@@ -184,8 +190,8 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     // MARK: - Quran View Delegate
 
-    func onQuranViewTapped(_ quranView: QuranView) {
-        if interactor.autoTurnUsesPageTap() || interactor.voiceFollowUsesPageTap() {
+    func onQuranViewTapped(_ quranView: QuranView, at point: CGPoint) {
+        if interactor.autoTurnUsesPageTap() || interactor.voiceFollowUsesPageTap(at: point) {
             return
         }
         // As on quran_android, page taps leave the bars alone in focus mode.

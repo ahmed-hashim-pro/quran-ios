@@ -12,6 +12,7 @@ struct ImageDecorationsLayout {
     let verseHighlights: [VerseHighlightPlacement]
     let wordHighlight: WordHighlightPlacement?
     let recitedWord: WordHighlightPlacement?
+    let voiceCheck: VoiceCheckPlacement?
     let suraHeaders: [SuraHeaderPlacement]
     let ayahMarkers: [AyahMarkerPlacement]
 
@@ -41,6 +42,7 @@ struct ImageDecorationsLayout {
         recitedWord = decorations.recitedWord
             .flatMap { decorations.wordFrames.wordFrameForWord($0) }
             .map { WordHighlightPlacement(frame: $0.rect.scaled(by: scale), color: VerseOverlays.recitedWordColor) }
+        voiceCheck = decorations.voiceCheck.map { VoiceCheckPlacement(check: $0, frames: decorations.wordFrames, scale: scale) }
     }
 
     struct VerseHighlightPlacement: Identifiable {

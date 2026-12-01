@@ -119,6 +119,7 @@ public struct AdaptiveImageScrollView<Header: View, Footer: View>: View {
                     #endif
                 }
             }
+            .voiceCheck(layout.voiceCheck)
             .onGlobalFrameChanged { frame in
                 if imageViewSize != frame.size {
                     imageViewSize = frame.size

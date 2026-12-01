@@ -1,0 +1,49 @@
+//
+//  VoiceCheckOverlay.swift
+//  QuranEngine
+//
+
+import QuranKit
+
+/// My Stream's voice follow checking a recitation: a mark on each word not heard clearly, a mark of another colour on
+/// each word with a tajweed remark, and the words ahead hidden until they are recited.
+public struct VoiceCheckOverlay: Equatable {
+    // MARK: Lifecycle
+
+    public init(marks: Set<Word> = [], tajweedMarks: Set<Word> = [], hideFrom: Word? = nil, peek: Word? = nil) {
+        self.marks = marks
+        self.tajweedMarks = tajweedMarks
+        self.hideFrom = hideFrom
+        self.peek = peek
+    }
+
+    // MARK: Public
+
+    public var marks: Set<Word>
+    public var tajweedMarks: Set<Word>
+    /// That word and every word after it are hidden. A `wordNumber` of `Int.max`, for a word whose box the print
+    /// lacks, hides from the next ayah.
+    public var hideFrom: Word?
+    /// A word on the hidden line being pressed: that line shows until the finger lifts.
+    public var peek: Word?
+
+    public func hides(_ word: Word) -> Bool {
+        hideFrom.map { word >= $0 } ?? false
+    }
+
+    /// The overlay for drawing one page.
+    public func restricted(to page: Page) -> Self {
+        var overlay = self
+        overlay.marks = marks.filter { $0.verse.page == page }
+        overlay.tajweedMarks = tajweedMarks.filter { $0.verse.page == page }
+        // a page wholly hidden, or not at all, stays the same while the place moves on elsewhere
+        overlay.hideFrom = hideFrom.flatMap { from in
+            if from.verse.page > page {
+                return nil
+            }
+            return from.verse.page < page ? Word(verse: page.firstVerse, wordNumber: 0) : from
+        }
+        overlay.peek = peek.flatMap { $0.verse.page == page ? $0 : nil }
+        return overlay
+    }
+}

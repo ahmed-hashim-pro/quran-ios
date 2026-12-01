@@ -671,8 +671,20 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         deps.voiceFollow?.isActive() ?? false
     }
 
-    func voiceFollowUsesPageTap() -> Bool {
-        deps.voiceFollow?.pageTapped() ?? false
+    func voiceFollowUsesPageTap(at point: CGPoint) -> Bool {
+        guard let voiceFollow = deps.voiceFollow else {
+            return false
+        }
+        return voiceFollow.pageTapped(contentViewController?.word(near: point), point)
+    }
+
+    func voiceFollowReaderShown() {
+        deps.voiceFollow?.readerShown()
+    }
+
+    /// A press and hold on a line voice follow hides shows it, and opens no ayah menu.
+    func pressUsed(on word: Word?, began: Bool) -> Bool {
+        deps.voiceFollow?.hiddenLinePress(word, began) ?? false
     }
 
     func voiceFollowUsesBack() -> Bool {
@@ -905,6 +917,8 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             presenter: { [weak self] in self?.presenter },
             setOverlay: { [weak self] in self?.presenter?.presentVoiceFollowOverlay($0) },
             showMessage: { [weak self] in self?.presenter?.showMarkerPopup($0) },
+            setCheck: { [weak self] in self?.contentViewModel?.showVoiceCheck($0) },
+            play: { [weak self] in self?.audioBanner?.play(from: $0, to: $0, repeatVerses: false) },
             loadPageRows: { await contentBuilder.pageRows() }
         )
         voiceFollow.attach(reader)

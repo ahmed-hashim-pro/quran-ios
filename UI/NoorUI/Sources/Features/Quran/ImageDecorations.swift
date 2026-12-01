@@ -2,6 +2,7 @@
 //  ImageDecorations.swift
 //
 
+import QuranAnnotations
 import QuranGeometry
 import QuranKit
 import SwiftUI
@@ -15,6 +16,8 @@ public struct ImageDecorations {
     public var wordHighlight: Word?
     /// My Stream's voice follow: the word being recited.
     public var recitedWord: Word?
+    /// And checking a recitation: its marks and the words hidden ahead.
+    public var voiceCheck: VoiceCheckOverlay?
 
     public init(
         suraHeaders: [SuraHeaderLocation],
@@ -23,7 +26,8 @@ public struct ImageDecorations {
         wordFrames: WordFrameCollection,
         verseHighlights: [AyahNumber: Color] = [:],
         wordHighlight: Word? = nil,
-        recitedWord: Word? = nil
+        recitedWord: Word? = nil,
+        voiceCheck: VoiceCheckOverlay? = nil
     ) {
         self.suraHeaders = suraHeaders
         self.ayahNumbers = ayahNumbers
@@ -32,5 +36,6 @@ public struct ImageDecorations {
         self.verseHighlights = verseHighlights
         self.wordHighlight = wordHighlight
         self.recitedWord = recitedWord
+        self.voiceCheck = voiceCheck
     }
 }

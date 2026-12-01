@@ -59,6 +59,16 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
         return nil
     }
 
+    /// The word under `point` (in the window), or one a finger's width from it: a finger is wider than a short word.
+    public func word(near point: CGPoint) -> Word? {
+        for (dx, dy) in Self.fingerOffsets {
+            if let word = word(at: CGPoint(x: point.x + dx, y: point.y + dy)) {
+                return word
+            }
+        }
+        return nil
+    }
+
     // MARK: Internal
 
     @objc
@@ -71,6 +81,10 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
     // MARK: Private
 
     private let viewModel: ContentViewModel
+    /// The press being held was taken by the host (voice follow showing a hidden line), not the ayah menu.
+    private var pressUsedByHost = false
+
+    private static let fingerOffsets: [(CGFloat, CGFloat)] = [(0, 0), (-8, 0), (8, 0), (0, -8), (0, 8)]
 
     private func setUpPagesView() {
         let viewModel = viewModel
@@ -110,6 +124,17 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
         let point = sender.location(in: targetView)
         let globalPoint = targetView.convert(point, to: targetView.window)
 
+        if sender.state == .began, viewModel.onViewPressUsed(on: word(near: globalPoint), began: true) {
+            pressUsedByHost = true
+            return
+        }
+        if pressUsedByHost {
+            if sender.state != .changed {
+                pressUsedByHost = false
+                _ = viewModel.onViewPressUsed(on: nil, began: false)
+            }
+            return
+        }
         switch sender.state {
         case .began:
             if let verse = verse(at: globalPoint) {
