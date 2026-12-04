@@ -98,6 +98,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
             .bottom()
         updateAudioBarVisibility()
         pinReadingModeBar()
+        pinMemoriseBar()
     }
 
     /// My Stream's Android gives the reading modes a bar of their own across the screen, just above the audio
@@ -108,6 +109,17 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         barView.vc.horizontalEdges()
         pinReadingModeBar()
         updateReadingModeBarVisibility()
+        pinMemoriseBar()
+    }
+
+    /// My Stream's Memorise lays its step bar over the page, above the reading modes and voice follow's pill.
+    func setMemoriseBarView(_ barView: UIView?) {
+        memoriseBarSlot.setView(barView, in: self)
+        pinMemoriseBar()
+    }
+
+    var memoriseBarView: UIView? {
+        memoriseBarSlot.view
     }
 
     // MARK: - Auto Page Turn
@@ -141,6 +153,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
             view.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor),
             view.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -Self.autoTurnPillSpacing),
         ])
+        pinMemoriseBar()
     }
 
     func setAutoTurnShown(_ shown: Bool, paused: Bool) {
@@ -171,6 +184,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         audioBarHidden = hidden
         configureNavigationBarScrollEdgeEffectIfNeeded()
         configureAudioBarScrollEdgeEffectIfNeeded()
+        memoriseBarSlot.setBarsShown(!hidden)
 
         barsVisibilityAnimationID &+= 1
         let animationID = barsVisibilityAnimationID
@@ -216,6 +230,9 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
             if animateReadingModeBar {
                 self.readingModeBarView?.alpha = hidden ? 0 : 1
             }
+            if self.memoriseBarView != nil {
+                self.layoutIfNeeded()
+            }
         } completion: { [weak self] in
             guard let self, barsVisibilityAnimationID == animationID else { return }
             if animateNavigationBar, navigationBarHidden == hidden {
@@ -253,6 +270,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
 
     func setAudioBarHidden(_ hidden: Bool) {
         audioBarHidden = hidden
+        memoriseBarSlot.setBarsShown(!hidden)
         configureAudioBarScrollEdgeEffectIfNeeded()
         audioView?.layer.removeAllAnimations()
         updateAudioBarVisibility()
@@ -267,7 +285,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
 
     @objc
     func onViewTapped(_ sender: UITapGestureRecognizer) {
-        let bars = [audioView, translationStripView, readingModeBarView, autoTurnPillView, voiceFollowView]
+        let bars = [audioView, translationStripView, readingModeBarView, autoTurnPillView, voiceFollowView, memoriseBarView]
         for bar in bars.compactMap({ $0 }) where bar.isUserInteractionEnabled && !bar.isHidden {
             if bar.bounds.contains(sender.location(in: bar)) {
                 return
@@ -315,6 +333,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     private var autoTurnTimeLineView: UIView?
     private var autoTurnPausedChipView: UIView?
     private var voiceFollowView: UIView?
+    private let memoriseBarSlot = MemoriseBarSlot()
     private var translationStripShown = false
     private var navigationBarHidden = false
     private var audioBarHidden = false
@@ -405,6 +424,10 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         let barsTop = audioView?.topAnchor ?? safeAreaLayoutGuide.bottomAnchor
         readingModeBarBottom = readingModeBarView.bottomAnchor.constraint(equalTo: barsTop, constant: -Self.readingModeBarSpacing)
         readingModeBarBottom?.isActive = true
+    }
+
+    private func pinMemoriseBar() {
+        memoriseBarSlot.pin(barsTop: readingModeBarView ?? audioView, barsShown: !audioBarHidden, voiceFollow: voiceFollowView)
     }
 
     private var translationStripHidden: Bool {

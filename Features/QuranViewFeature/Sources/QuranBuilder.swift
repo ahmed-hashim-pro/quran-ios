@@ -61,7 +61,7 @@ public struct QuranBuilder {
     /// The ayah menu offers quran_android's Tag only when `tagAyah` is given and Share as image only when
     /// `shareCard` is, the More menu a print choice only when `choosePrint` is, the reader's settings Advanced
     /// Options only when `openAdvancedOptions` is, and the More menu Help only when `openHelp` is. Voice follow's
-    /// ways in show only when `voiceFollow` is given.
+    /// ways in show only when `voiceFollow` is given, and Memorise runs over the reader only when `memorise` is.
     public init(
         container: AppDependencies,
         tagAyah: QuranAyahTagger? = nil,
@@ -69,7 +69,8 @@ public struct QuranBuilder {
         choosePrint: QuranPrintChooser? = nil,
         openAdvancedOptions: QuranAdvancedOptionsOpener? = nil,
         openHelp: QuranAdvancedOptionsOpener? = nil,
-        voiceFollow: QuranVoiceFollow? = nil
+        voiceFollow: QuranVoiceFollow? = nil,
+        memorise: QuranMemorise? = nil
     ) {
         self.container = container
         self.tagAyah = tagAyah
@@ -78,6 +79,7 @@ public struct QuranBuilder {
         self.openAdvancedOptions = openAdvancedOptions
         self.openHelp = openHelp
         self.voiceFollow = voiceFollow
+        self.memorise = memorise
     }
 
     // MARK: Public
@@ -146,6 +148,7 @@ public struct QuranBuilder {
         interactorDeps.openAdvancedOptions = openAdvancedOptions
         interactorDeps.openHelp = openHelp
         interactorDeps.voiceFollow = voiceFollow
+        interactorDeps.memorise = memorise
         interactorDeps.audioDownloadsBuilder = AudioDownloadsBuilder(container: container)
         interactorDeps.searchBuilder = SearchBuilder(container: container)
         interactorDeps.localTranslationsRetriever = LocalTranslationsRetriever(databasesURL: container.databasesURL)
@@ -163,4 +166,5 @@ public struct QuranBuilder {
     let openAdvancedOptions: QuranAdvancedOptionsOpener?
     let openHelp: QuranAdvancedOptionsOpener?
     let voiceFollow: QuranVoiceFollow?
+    let memorise: QuranMemorise?
 }

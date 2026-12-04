@@ -133,6 +133,8 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // a swipe back that was let go stays on the reader
+        isLeavingForGood = false
         crashContext.setScreen("quran")
         UIApplication.shared.isIdleTimerDisabled = true
         navigationController?.setNavigationBarHidden(true, animated: animated)
@@ -149,6 +151,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        isLeavingForGood = isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true
         interactor.stopAutoTurnQuietly()
         interactor.stopVoiceFollowQuietly()
         crashContext.clearActiveList(owner: "quran_translation")
@@ -160,6 +163,9 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         UIApplication.shared.isIdleTimerDisabled = false
+        if isLeavingForGood {
+            interactor.readerLeftForGood()
+        }
     }
 
     // MARK: - Content Status
@@ -525,6 +531,8 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     private var barsTimer: Timing.Timer?
     private weak var markerPopupView: QuranMarkerPopupView?
     private var barBookmarkButton: UIBarButtonItem?
+    /// Closing, or replaced in its navigation stack, rather than covered by a pushed screen.
+    private var isLeavingForGood = false
     private var barActionCount = 0
 
     // MARK: - Navigation Bar

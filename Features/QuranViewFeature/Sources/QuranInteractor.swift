@@ -82,6 +82,8 @@ protocol QuranPresentable: UIViewController {
     func presentReadingModeBar(_ viewController: UIViewController)
     func presentAutoTurn(_ controller: AutoTurnController)
     func presentVoiceFollowOverlay(_ viewController: UIViewController)
+    func presentMemoriseBar(_ viewController: UIViewController?)
+    func closeReader()
     func setAutoTurnChromeVisible(_ visible: Bool)
     func scrollPage(toFraction fraction: Double)
     func presentTranslationsSelection(_ viewController: UIViewController)
@@ -127,6 +129,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         var openAdvancedOptions: QuranAdvancedOptionsOpener?
         var openHelp: QuranAdvancedOptionsOpener?
         var voiceFollow: QuranVoiceFollow?
+        var memorise: QuranMemorise?
         var audioDownloadsBuilder: AudioDownloadsBuilder?
         var searchBuilder: SearchBuilder?
         var localTranslationsRetriever: LocalTranslationsRetriever?
@@ -262,6 +265,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             autoTurn?.stopQuietly()
             deps.voiceFollow?.readerLeaving()
         }
+        memoriseReader?.translationShowingChanged(quranMode == .translation)
         presenter?.setVisiblePages(visiblePages)
         presenter?.setQuranMode(quranMode)
         let noTranslationsSelected = selectedTranslationsPreferences.selectedTranslationIds.isEmpty
@@ -695,6 +699,17 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         deps.voiceFollow?.readerLeaving()
     }
 
+    // MARK: - Memorise
+
+    /// Closed, or replaced by another reader: Memorise lets this one go, once.
+    func readerLeftForGood() {
+        guard let memorise = deps.memorise, memoriseReader != nil else {
+            return
+        }
+        memoriseReader = nil
+        memorise.readerLeaving()
+    }
+
     // MARK: - Word Pointer
 
     func onWordPointerPanBegan() {
@@ -794,6 +809,8 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     private var hasTranslationStrip = false
     private var hasReadingModeBar = false
     private var hasVoiceFollow = false
+    private var memoriseReader: QuranMemoriseReader?
+    private var hasMemorise = false
     /// The content loads again when its resources do, which must not play again.
     private var didPlayOnOpen = false
     private var cancellables: Set<AnyCancellable> = []
@@ -867,6 +884,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         attachVoiceFollowIfNeeded()
         presentTranslationStripIfNeeded()
         presentReadingModeBarIfNeeded()
+        attachMemoriseIfNeeded()
         presenter?.startHiddenBarsTimer()
         restoreWordPointerIfNeeded()
     }
@@ -922,6 +940,36 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             loadPageRows: { await contentBuilder.pageRows() }
         )
         voiceFollow.attach(reader)
+    }
+
+    /// Hands Memorise the reader once its pages and bars are here; the content can load again, which keeps it.
+    private func attachMemoriseIfNeeded() {
+        guard let memorise = deps.memorise, !hasMemorise else {
+            return
+        }
+        hasMemorise = true
+        let reader = QuranMemoriseReader(
+            quran: deps.quran,
+            reading: readingPreferences.reading,
+            isTranslationShowing: { [weak self] in self?.quranMode == .translation },
+            presenter: { [weak self] in self?.presenter },
+            show: { [weak self] ayah in
+                guard let self, !visiblePages.contains(ayah.page) else {
+                    return
+                }
+                contentViewModel?.navigate(to: ayah.page)
+            },
+            play: { [weak self] from, to, verseRuns, events in
+                self?.audioBanner?.playForHost(from: from, to: to, verseRuns: verseRuns, events: events)
+            },
+            pause: { [weak self] in self?.audioBanner?.pauseRecitation() },
+            resume: { [weak self] in self?.audioBanner?.resumeRecitation() },
+            stop: { [weak self] in self?.audioBanner?.stopHostPlayback() },
+            setBar: { [weak self] in self?.presenter?.presentMemoriseBar($0) },
+            close: { [weak self] in self?.presenter?.closeReader() }
+        )
+        memoriseReader = reader
+        memorise.attach(reader)
     }
 
     private func presentAutoTurnIfNeeded() {
