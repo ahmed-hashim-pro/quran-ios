@@ -37,11 +37,14 @@ public struct VoiceCheckOverlay: Equatable {
         overlay.marks = marks.filter { $0.verse.page == page }
         overlay.tajweedMarks = tajweedMarks.filter { $0.verse.page == page }
         // a page wholly hidden, or not at all, stays the same while the place moves on elsewhere
+        // Page numbers, not Page's own < and >: those come from QuranKit's internal QuranValueGroup, which a
+        // Release build does not export to other modules, so comparing Pages here fails to link.
         overlay.hideFrom = hideFrom.flatMap { from in
-            if from.verse.page > page {
+            let fromPage = from.verse.page.pageNumber
+            if fromPage > page.pageNumber {
                 return nil
             }
-            return from.verse.page < page ? Word(verse: page.firstVerse, wordNumber: 0) : from
+            return fromPage < page.pageNumber ? Word(verse: page.firstVerse, wordNumber: 0) : from
         }
         overlay.peek = peek.flatMap { $0.verse.page == page ? $0 : nil }
         return overlay
