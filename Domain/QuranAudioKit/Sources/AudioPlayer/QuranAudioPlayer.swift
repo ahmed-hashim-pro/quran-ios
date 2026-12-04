@@ -20,7 +20,7 @@ public struct QuranAudioPlayerActions: Sendable {
         playbackEnded: @Sendable @MainActor @escaping () -> Void,
         playbackPaused: @Sendable @MainActor @escaping () -> Void,
         playbackResumed: @Sendable @MainActor @escaping () -> Void,
-        playing: @Sendable @MainActor @escaping (AyahNumber) -> Void
+        playing: @Sendable @MainActor @escaping (_ ayah: AyahNumber, _ timesPlayed: Int) -> Void
     ) {
         self.playbackEnded = playbackEnded
         self.playbackPaused = playbackPaused
@@ -33,7 +33,9 @@ public struct QuranAudioPlayerActions: Sendable {
     let playbackEnded: @Sendable @MainActor () -> Void
     let playbackPaused: @Sendable @MainActor () -> Void
     let playbackResumed: @Sendable @MainActor () -> Void
-    let playing: @Sendable @MainActor (AyahNumber) -> Void
+    /// The ayah starting, and the time it is playing in its verse repeats (1 the first time), as quran_android's
+    /// audio broadcast carries `times_played`.
+    let playing: @Sendable @MainActor (_ ayah: AyahNumber, _ timesPlayed: Int) -> Void
 }
 
 @MainActor
@@ -160,7 +162,7 @@ public class QuranAudioPlayer {
         }
     }
 
-    private func audioFrameChanged(fileIndex: Int, frameIndex: Int, playerItem: AVPlayerItem, duration: TimeInterval?) {
+    private func audioFrameChanged(fileIndex: Int, frameIndex: Int, timesPlayed: Int, playerItem: AVPlayerItem, duration: TimeInterval?) {
         guard let audioRequest else {
             return
         }
@@ -173,7 +175,7 @@ public class QuranAudioPlayer {
         nowPlaying.update(elapsedTime: playerItem.currentTime().seconds)
 
         let ayah = audioRequest.getAyahNumberFrom(fileIndex: fileIndex, frameIndex: frameIndex)
-        actions?.playing(ayah)
+        actions?.playing(ayah, timesPlayed)
     }
 
     private func durationLoaded(_ duration: TimeInterval) {
@@ -204,7 +206,7 @@ public class QuranAudioPlayer {
                 self?.playbackRateChanged(rate: rate)
             },
             audioFrameChanged: { [weak self] in
-                self?.audioFrameChanged(fileIndex: $0, frameIndex: $1, playerItem: $2, duration: $3)
+                self?.audioFrameChanged(fileIndex: $0, frameIndex: $1, timesPlayed: $2, playerItem: $3, duration: $4)
             },
             durationLoaded: { [weak self] in
                 self?.durationLoaded($0)

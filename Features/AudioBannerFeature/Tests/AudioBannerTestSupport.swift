@@ -105,9 +105,15 @@ final class QueuingPlayerFake: QueuingPlayer {
         actions?.playbackEnded()
     }
 
-    /// Reports the frame as the real player does when it reaches it.
-    func reach(file: Int, frame: Int) {
-        actions?.audioFrameChanged(file, frame, AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")), nil)
+    /// Reports the frame as the real player does when it reaches it, for the `timesPlayed`th time.
+    func reach(file: Int, frame: Int, timesPlayed: Int = 1) {
+        actions?.audioFrameChanged(file, frame, timesPlayed, AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")), nil)
+    }
+
+    /// Reports the end as the real player does when the request has played to its end.
+    func playToEnd() {
+        request = nil
+        actions?.playbackEnded()
     }
 
     func stepForward() {}

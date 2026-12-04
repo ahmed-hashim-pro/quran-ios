@@ -21,7 +21,7 @@ class QuranAudioPlayerDelegateClosures {
     enum Event: Equatable {
         case onPlaybackPaused
         case onPlaybackResumed
-        case onPlaying(AyahNumber)
+        case onPlaying(AyahNumber, timesPlayed: Int)
         case onPlaybackEnded
     }
 
@@ -44,7 +44,7 @@ class QuranAudioPlayerDelegateClosures {
             playbackEnded: { [weak self] in self?.onPlaybackEnded() },
             playbackPaused: { [weak self] in self?.onPlaybackPaused() },
             playbackResumed: { [weak self] in self?.onPlaybackResumed() },
-            playing: { [weak self] in self?.onPlaying(ayah: $0) }
+            playing: { [weak self] in self?.onPlaying(ayah: $0, timesPlayed: $1) }
         )
     }
 
@@ -58,8 +58,8 @@ class QuranAudioPlayerDelegateClosures {
         onPlaybackResumedBlock?()
     }
 
-    func onPlaying(ayah: AyahNumber) {
-        events.sync { $0.append(.onPlaying(ayah)) }
+    func onPlaying(ayah: AyahNumber, timesPlayed: Int) {
+        events.sync { $0.append(.onPlaying(ayah, timesPlayed: timesPlayed)) }
         onPlayingBlock?()
     }
 

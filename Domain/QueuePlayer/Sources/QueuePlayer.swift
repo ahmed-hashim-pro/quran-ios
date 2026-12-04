@@ -15,7 +15,7 @@ public struct QueuePlayerActions: Sendable {
     public init(
         playbackEnded: @Sendable @MainActor @escaping () -> Void,
         playbackRateChanged: @Sendable @MainActor @escaping (Float) -> Void,
-        audioFrameChanged: @Sendable @MainActor @escaping (Int, Int, AVPlayerItem, TimeInterval?) -> Void,
+        audioFrameChanged: @Sendable @MainActor @escaping (Int, Int, Int, AVPlayerItem, TimeInterval?) -> Void,
         durationLoaded: @Sendable @MainActor @escaping (TimeInterval) -> Void
     ) {
         self.playbackEnded = playbackEnded
@@ -28,8 +28,9 @@ public struct QueuePlayerActions: Sendable {
 
     let playbackEnded: @Sendable @MainActor () -> Void
     let playbackRateChanged: @Sendable @MainActor (Float) -> Void
-    /// File index, frame index, the playing item, and its file's duration (`nil` while it loads).
-    let audioFrameChanged: @Sendable @MainActor (Int, Int, AVPlayerItem, TimeInterval?) -> Void
+    /// File index, frame index, the time the frame is playing in its repeats (1 the first time, and every time
+    /// when it repeats without end), the playing item, and its file's duration (`nil` while it loads).
+    let audioFrameChanged: @Sendable @MainActor (Int, Int, Int, AVPlayerItem, TimeInterval?) -> Void
     /// The playing file's duration finished loading; zero when it couldn't be read.
     let durationLoaded: @Sendable @MainActor (TimeInterval) -> Void
 }
@@ -122,7 +123,7 @@ public class QueuePlayer {
                 self?.actions?.playbackRateChanged($0)
             },
             audioFrameChanged: { [weak self] in
-                self?.actions?.audioFrameChanged($0, $1, $2, $3)
+                self?.actions?.audioFrameChanged($0, $1, $2, $3, $4)
             },
             durationLoaded: { [weak self] in
                 self?.actions?.durationLoaded($0)

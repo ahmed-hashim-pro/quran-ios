@@ -114,6 +114,70 @@ public final class AudioBannerViewModel: ObservableObject {
         }
     }
 
+    /// My Stream's Memorise: plays `from` to `to` once, each ayah `verseRuns` times, with the reader's reciter, its
+    /// stream and download rules and its saved delays, in place of whatever plays. `events` hears this play until it
+    /// ends, and nothing after; a host play before it ends quietly, as `stopHostPlayback()` ends it. A play asked for
+    /// before the reciters load starts once they have.
+    public func playForHost(
+        from: AyahNumber,
+        to: AyahNumber,
+        verseRuns: Int,
+        events: @escaping @MainActor (AudioBannerHostEvent) -> Void
+    ) {
+        guard hasStarted else {
+            host.pending = { [weak self] in self?.playForHost(from: from, to: to, verseRuns: verseRuns, events: events) }
+            return
+        }
+        host.pending = nil
+        guard selectedReciter != nil else {
+            events(.stopped)
+            return
+        }
+        host.cancel()
+        logger.info("AudioBanner: host playing from \(from) to \(to), each ayah \(verseRuns) times")
+        let preferences = AudioPreferences.shared
+        play(
+            from: from,
+            to: to,
+            verseRuns: .finite(max(1, verseRuns)),
+            listRuns: .finite(1),
+            verseDelay: preferences.verseDelay,
+            repetitionDelay: preferences.repetitionDelay
+        )
+        host.begin(events)
+    }
+
+    /// Pauses a recitation that plays; the host hears `.paused`.
+    public func pauseRecitation() {
+        if case .playing = playingState {
+            pause()
+        }
+    }
+
+    /// Carries on a paused recitation; the host hears `.resumed`.
+    public func resumeRecitation() {
+        if case .paused = playingState {
+            resume()
+        }
+    }
+
+    /// Stops the host's play wherever it is, downloading or asking to download too, and tells it nothing more.
+    public func stopHostPlayback() {
+        guard host.isActive || host.pending != nil else {
+            return
+        }
+        host.cancel()
+        switch playingState {
+        case .playing, .paused:
+            stop()
+        case .confirmingDownload:
+            playAllowingDownload = nil
+            playbackEnded()
+        case .stopped, .downloading:
+            break
+        }
+    }
+
     public var isRecitingPublisher: AnyPublisher<Bool, Never> {
         $playingState
             .map { if case .playing = $0 { true } else { false } }
@@ -190,6 +254,10 @@ public final class AudioBannerViewModel: ObservableObject {
         if playsOnOpen {
             schedulePlayOnOpen()
         }
+        if let pending = host.pending {
+            host.pending = nil
+            pending()
+        }
     }
 
     // MARK: Private
@@ -216,6 +284,7 @@ public final class AudioBannerViewModel: ObservableObject {
     private let networkConnection: NetworkConnection
     /// The play waiting for the user to allow downloading off Wi-Fi.
     private var playAllowingDownload: (() -> Void)?
+    private let host = AudioBannerHostPlayback()
 
     @Published private var verseRuns: Runs = AudioPreferences.shared.verseRuns
     @Published private var listRuns: Runs = AudioPreferences.shared.listRuns
@@ -232,6 +301,11 @@ public final class AudioBannerViewModel: ObservableObject {
             logger.info("AudioBanner: playingState updated to \(playingState) - reciter: \(String(describing: selectedReciter?.id))")
             if case .stopped = playingState {
                 onPlayingStateStopped()
+            }
+            switch (oldValue, playingState) {
+            case (.playing, .paused): host.send(.paused)
+            case (.paused, .playing): host.send(.resumed)
+            default: break
             }
         }
     }
@@ -337,11 +411,16 @@ public final class AudioBannerViewModel: ObservableObject {
         forcingStream: Bool = false,
         downloadsOffWiFi: Bool = false
     ) {
+        // Allowing the download off Wi-Fi plays the same request again, which carries on the host's play.
+        if !downloadsOffWiFi {
+            host.end(.stopped)
+        }
         guard let selectedReciter else {
             return
         }
         playAllowingDownload = nil
-        audioPlayer.stopAudio()
+        host.stopping { audioPlayer.stopAudio() }
+        let generation = host.generation
         let end = to ?? lastAyahFinder.findLastAyah(startAyah: from)
         audioRange = (start: from, end: end)
         playingReciter = selectedReciter
@@ -374,7 +453,9 @@ public final class AudioBannerViewModel: ObservableObject {
                         let dbReady = self?.downloader.databaseDownloaded(reciter: selectedReciter) ?? true
                         logger.info("AudioBanner: streaming gapless – database ready? \(dbReady)")
                         if !dbReady {
-                            guard await self?.mayDownload(offWiFi: downloadsOffWiFi, orAskThen: replayAllowingDownload) == true else {
+                            guard await self?.mayDownload(
+                                offWiFi: downloadsOffWiFi, generation: generation, orAskThen: replayAllowingDownload
+                            ) == true else {
                                 return
                             }
                             self?.playingState = .downloading(progress: 0)
@@ -391,7 +472,9 @@ public final class AudioBannerViewModel: ObservableObject {
                     let downloaded = await self?.downloader.downloaded(reciter: selectedReciter, from: from, to: end) ?? true
                     logger.info("AudioBanner: reciter downloaded? \(downloaded)")
                     if !downloaded {
-                        guard await self?.mayDownload(offWiFi: downloadsOffWiFi, orAskThen: replayAllowingDownload) == true else {
+                        guard await self?.mayDownload(
+                            offWiFi: downloadsOffWiFi, generation: generation, orAskThen: replayAllowingDownload
+                        ) == true else {
                             return
                         }
                         self?.startDownloading()
@@ -409,7 +492,7 @@ public final class AudioBannerViewModel: ObservableObject {
                     }
                 }
 
-                guard let self else {
+                guard let self, host.generation == generation else {
                     return
                 }
 
@@ -448,28 +531,38 @@ public final class AudioBannerViewModel: ObservableObject {
         audioPlayer.resumeAudio()
     }
 
+    /// Stepping past either end of the range stops it, which is not the range ending.
     private func stepForward() {
-        audioPlayer.stepForward()
+        host.stopping { audioPlayer.stepForward() }
     }
 
     private func stepBackward() {
-        audioPlayer.stepBackward()
+        host.stopping { audioPlayer.stepBackward() }
     }
 
     private func stop() {
         playAllowingDownload = nil
         audioRange = nil
-        audioPlayer.stopAudio()
+        host.stopping { audioPlayer.stopAudio() }
     }
 
     // MARK: - Downloading
 
-    /// quran_android asks before downloading off Wi-Fi, then plays the request again once the user agrees.
-    private func mayDownload(offWiFi allowed: Bool, orAskThen playAllowingDownload: @escaping () -> Void) async -> Bool {
+    /// quran_android asks before downloading off Wi-Fi, then plays the request again once the user agrees. A play
+    /// the host stopped meanwhile downloads nothing.
+    private func mayDownload(
+        offWiFi allowed: Bool,
+        generation: Int,
+        orAskThen playAllowingDownload: @escaping () -> Void
+    ) async -> Bool {
         if allowed {
             return true
         }
-        if await networkConnection.isOnWiFi() {
+        let onWiFi = await networkConnection.isOnWiFi()
+        guard host.generation == generation else {
+            return false
+        }
+        if onWiFi {
             return true
         }
         logger.info("AudioBanner: asking before downloading off Wi-Fi")
@@ -502,10 +595,10 @@ public final class AudioBannerViewModel: ObservableObject {
 
     private func setUpAudioPlayerActions() {
         let actions = QuranAudioPlayerActions(
-            playbackEnded: { [weak self] in self?.playbackEnded() },
+            playbackEnded: { [weak self] in self?.audioPlaybackEnded() },
             playbackPaused: { [weak self] in self?.playbackPaused() },
             playbackResumed: { [weak self] in self?.playbackResumed() },
-            playing: { [weak self] in self?.playing(ayah: $0) }
+            playing: { [weak self] in self?.playing(ayah: $0, timesPlayed: $1) }
         )
         audioPlayer.setActions(actions)
     }
@@ -520,11 +613,19 @@ public final class AudioBannerViewModel: ObservableObject {
         playingState = .playing
     }
 
-    private func playing(ayah: AyahNumber) {
+    private func playing(ayah: AyahNumber, timesPlayed: Int) {
         logger.info("AudioBanner: playing verse \(ayah.nonLocalizedDescription)")
         crashContext.setPlayingAyah(sura: ayah.sura.suraNumber, ayah: ayah.ayah)
         playingAyah = ayah
         listener?.highlightReadingAyah(ayah)
+        host.send(.playing(ayah, timesPlayed: timesPlayed))
+    }
+
+    /// The player stopped, not a download ending.
+    private func audioPlaybackEnded() {
+        let end: AudioBannerHostEvent = host.stopsByRequest ? .stopped : .rangeEnded
+        playbackEnded()
+        host.end(end)
     }
 
     // MARK: - State changes
@@ -578,6 +679,7 @@ public final class AudioBannerViewModel: ObservableObject {
         logger.info("AudioBanner: failed to playing audio. \(error)")
         self.error = error
         playbackEnded()
+        host.end(.stopped)
     }
 
     private func audioMessage(_ format: String, audioRange: AudioRange) -> MultipartText {
@@ -654,12 +756,14 @@ extension AudioBannerViewModel {
         logger.info("AudioBanner: decline download tapped. State: \(playingState)")
         playAllowingDownload = nil
         playbackEnded()
+        host.end(.stopped)
     }
 
     func cancelDownload() async {
         logger.info("AudioBanner: cancel download tapped. State: \(playingState)")
         await downloader.cancelAllAudioDownloads()
         playbackEnded()
+        host.end(.stopped)
     }
 }
 

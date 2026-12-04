@@ -239,8 +239,8 @@ class QuranAudioPlayerTests: XCTestCase {
             // frame update
             let playerItem = AVPlayerItem(url: FileManager.documentsURL)
             let frameChange = frameChanges[i]
-            queuePlayer.actions?.audioFrameChanged(frameChange.file, frameChange.frame, playerItem, nil)
-            XCTAssertEqual(delegate.eventsDiffSinceLastCalled, [.onPlaying(AyahNumber(quran: quran, sura: 1, ayah: 3)!)])
+            queuePlayer.actions?.audioFrameChanged(frameChange.file, frameChange.frame, 1, playerItem, nil)
+            XCTAssertEqual(delegate.eventsDiffSinceLastCalled, [.onPlaying(AyahNumber(quran: quran, sura: 1, ayah: 3)!, timesPlayed: 1)])
 
             // end playback
             queuePlayer.actions?.playbackEnded()
@@ -253,10 +253,21 @@ class QuranAudioPlayerTests: XCTestCase {
     }
 
     @MainActor
+    func test_playing_passesOnTheTimesTheAyahHasPlayed() async throws {
+        try await runDownloadedTestCase(gapless: false)
+
+        queuePlayer.actions?.audioFrameChanged(0, 0, 1, makePlayerItem(), nil)
+        queuePlayer.actions?.audioFrameChanged(0, 0, 2, makePlayerItem(), nil)
+
+        let ayah = AyahNumber(quran: quran, sura: 1, ayah: 1)!
+        XCTAssertEqual(delegate.eventsDiffSinceLastCalled, [.onPlaying(ayah, timesPlayed: 1), .onPlaying(ayah, timesPlayed: 2)])
+    }
+
+    @MainActor
     func test_nowPlaying_publishesAKnownDurationWithTheFrameChange() async throws {
         try await runDownloadedTestCase(gapless: false)
 
-        queuePlayer.actions?.audioFrameChanged(0, 0, makePlayerItem(), 3)
+        queuePlayer.actions?.audioFrameChanged(0, 0, 1, makePlayerItem(), 3)
 
         XCTAssertEqual(nowPlayingDuration, 3)
     }
@@ -265,7 +276,7 @@ class QuranAudioPlayerTests: XCTestCase {
     func test_nowPlaying_publishesZeroUntilTheDurationLoads() async throws {
         try await runDownloadedTestCase(gapless: false)
 
-        queuePlayer.actions?.audioFrameChanged(0, 0, makePlayerItem(), nil)
+        queuePlayer.actions?.audioFrameChanged(0, 0, 1, makePlayerItem(), nil)
         XCTAssertEqual(nowPlayingDuration, 0)
 
         queuePlayer.actions?.durationLoaded(4)

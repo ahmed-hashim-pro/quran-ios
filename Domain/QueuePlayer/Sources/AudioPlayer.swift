@@ -226,7 +226,8 @@ class AudioPlayer {
         waitUntilFrameEnds(currentTime: currentTime)
 
         // inform the delegate of a frame changed
-        actions?.audioFrameChanged(fileIndex, frameIndex, player.playerItem, player.duration)
+        let timesPlayed = audioPlaying.framePlaying.framePlays + 1
+        actions?.audioFrameChanged(fileIndex, frameIndex, timesPlayed, player.playerItem, player.duration)
     }
 
     /// Plays the current frame without scheduling its end; callers wait for the frame end themselves.

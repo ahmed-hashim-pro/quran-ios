@@ -190,6 +190,36 @@ final class QueuePlayerTests: XCTestCase {
         ])
     }
 
+    func test_frameChange_countsEachFramesPlaysFromOne() async throws {
+        let request = try makeGappedRequest(frameRuns: .finite(3))
+
+        player.play(request: request, rate: 1)
+
+        await fulfillment(of: [actions.playbackEnded], timeout: 5)
+        XCTAssertEqual(actions.timesPlayed, [1, 2, 3, 1, 2, 3])
+    }
+
+    func test_frameChange_countsAgainFromOneWhenTheRangeRepeats() async throws {
+        let request = try makeGappedRequest(durations: [0.1], frameRuns: .finite(2), requestRuns: .finite(2))
+
+        player.play(request: request, rate: 1)
+
+        await fulfillment(of: [actions.playbackEnded], timeout: 5)
+        XCTAssertEqual(actions.timesPlayed, [1, 2, 1, 2])
+    }
+
+    func test_frameChange_countsOneWhileAFrameRepeatsWithoutEnd() async throws {
+        let request = try makeGappedRequest(frameRuns: .indefinite, verseDelay: .full)
+
+        player.play(request: request, rate: 1)
+        await waitForVerseDelay()
+        player.setFrameRuns(.finite(1))
+        clock.elapseAll()
+
+        await fulfillment(of: [actions.playbackEnded], timeout: 5)
+        XCTAssertEqual(actions.timesPlayed, [1, 1, 1])
+    }
+
     func test_setFrameRuns_fromLoopingToOncePlaysTheLoopedFrameOnlyOnceMore() async throws {
         let request = try makeGappedRequest(frameRuns: .indefinite, verseDelay: .full)
 
@@ -478,6 +508,8 @@ private final class QueuePlayerActionsSpy {
     private(set) var frameDurations: [TimeInterval?] = []
     /// The player item each `audioFrameChanged` carried, in order.
     private(set) var playerItems: [AVPlayerItem] = []
+    /// The times played each `audioFrameChanged` carried, in order.
+    private(set) var timesPlayed: [Int] = []
     var onRateChanged: ((Float) -> Void)?
 
     func makeActions() -> QueuePlayerActions {
@@ -489,8 +521,9 @@ private final class QueuePlayerActionsSpy {
             playbackRateChanged: { [weak self] in
                 self?.onRateChanged?($0)
             },
-            audioFrameChanged: { [weak self] fileIndex, frameIndex, playerItem, duration in
+            audioFrameChanged: { [weak self] fileIndex, frameIndex, timesPlayed, playerItem, duration in
                 self?.events.append(.frameChanged(fileIndex, frameIndex))
+                self?.timesPlayed.append(timesPlayed)
                 self?.frameDurations.append(duration)
                 self?.playerItems.append(playerItem)
             },
