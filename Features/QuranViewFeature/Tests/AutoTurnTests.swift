@@ -210,17 +210,17 @@ private final class FakeReader {
 
     var host: AutoTurnHost {
         AutoTurnHost(
-            visiblePages: { [unowned self] in pages },
-            turnToNextPage: { [unowned self] in
+            visiblePages: { [self] in pages },
+            turnToNextPage: { [self] in
                 guard !atLastPage else { return false }
                 turns += 1
                 return true
             },
-            setChromeVisible: { [unowned self] in chromeVisible.append($0) },
-            isRecitationPlaying: { [unowned self] in reciting },
+            setChromeVisible: { [self] in chromeVisible.append($0) },
+            isRecitationPlaying: { [self] in reciting },
             loadWordsPerPage: { nil },
             scrollPage: { _ in },
-            showMessage: { [unowned self] in messages.append($0) },
+            showMessage: { [self] in messages.append($0) },
             presentSheet: { _ in }
         )
     }
