@@ -147,11 +147,13 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         super.viewDidAppear(animated)
         // as My Stream's Android does on every resume, back from search or another screen over the reader too
         interactor.voiceFollowReaderShown()
+        interactor.readerAppearanceChanged(true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isLeavingForGood = isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true
+        interactor.readerAppearanceChanged(false)
         interactor.stopAutoTurnQuietly()
         interactor.stopVoiceFollowQuietly()
         crashContext.clearActiveList(owner: "quran_translation")
@@ -628,7 +630,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     @objc
     private func backTapped() {
-        if interactor.autoTurnUsesBack() || interactor.voiceFollowUsesBack() {
+        if interactor.teachUsesBack() || interactor.autoTurnUsesBack() || interactor.voiceFollowUsesBack() {
             return
         }
         navigationController?.popViewController(animated: true)

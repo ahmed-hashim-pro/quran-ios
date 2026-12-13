@@ -146,6 +146,12 @@ private struct AyahMenuViewList: View {
                         NoorSystemImage.mic.image
                     }
                 }
+                if let learnFromHere = dataObject.actions.learnFromHere {
+                    Divider()
+                    Row(title: lAndroid("learn_from_here"), action: learnFromHere) {
+                        Image(systemName: "graduationcap")
+                    }
+                }
                 Divider()
             }
 

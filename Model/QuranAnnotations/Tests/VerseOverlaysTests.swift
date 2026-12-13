@@ -158,4 +158,25 @@ final class VerseOverlaysRecitationTests: XCTestCase {
         XCTAssertFalse(check.hides(Word(verse: verses[0], wordNumber: 9)))
         XCTAssertTrue(check.hides(Word(verse: verses[1], wordNumber: 1)))
     }
+
+    func test_voiceCheck_hideToLimitsTheHidingToThePiece() {
+        let verses = Quran.hafsMadani1405.pages[1].verses
+        let last = verses[2]
+        let limit = last.sura.suraNumber * 1000 + last.ayah
+        let check = VoiceCheckOverlay(hideFrom: Word(verse: verses[0], wordNumber: 2), hideTo: limit)
+
+        XCTAssertTrue(check.hides(Word(verse: verses[2], wordNumber: 3)))
+        XCTAssertFalse(check.hides(Word(verse: verses[3], wordNumber: 1)))
+        XCTAssertFalse(check.hides(Word(verse: verses[0], wordNumber: 1)))
+        XCTAssertTrue(VoiceCheckOverlay(hideFrom: check.hideFrom).hides(Word(verse: verses[3], wordNumber: 1)), "No limit by default")
+    }
+
+    func test_voiceCheck_restrictedToAPage_keepsHideTo() {
+        let pages = Quran.hafsMadani1405.pages
+        var overlays = VerseOverlays()
+        overlays.voiceCheck = VoiceCheckOverlay(hideFrom: Word(verse: pages[1].verses[0], wordNumber: 1), hideTo: 2005)
+
+        XCTAssertEqual(overlays.restricted(to: pages[1]).voiceCheck?.hideTo, 2005)
+        XCTAssertEqual(overlays.restricted(to: pages[2]).voiceCheck?.hideTo, 2005)
+    }
 }

@@ -24,6 +24,7 @@ public protocol MoreMenuListener: AnyObject {
     func onFocusModeUpdated(to isFocusModeActive: Bool)
     func onAutoTurnTapped()
     func onVoiceFollowSettingsTapped()
+    func onTeachTapped()
     func onAdvancedOptionsTapped()
     func onHelpTapped()
 }
@@ -43,6 +44,8 @@ extension MoreMenuListener {
     public func onAutoTurnTapped() {}
     /// Only menus that turn on `MoreMenuControlsState.voiceFollow` show the row.
     public func onVoiceFollowSettingsTapped() {}
+    /// Only menus that turn on `MoreMenuControlsState.teach` show the row.
+    public func onTeachTapped() {}
     /// Only menus that turn on `MoreMenuControlsState.advancedOptions` show the row.
     public func onAdvancedOptionsTapped() {}
     /// Only menus that turn on `MoreMenuControlsState.help` show the row.
@@ -301,6 +304,11 @@ final class MoreMenuViewModel: ObservableObject {
     func openVoiceFollowSettings() {
         logger.info("More Menu: voice follow settings tapped")
         listener?.onVoiceFollowSettingsTapped()
+    }
+
+    func openTeach() {
+        logger.info("More Menu: learn with the teacher tapped")
+        listener?.onTeachTapped()
     }
 
     func openAdvancedOptions() {

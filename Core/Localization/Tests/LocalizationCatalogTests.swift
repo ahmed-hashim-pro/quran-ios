@@ -196,6 +196,7 @@ final class LocalizationCatalogTests: XCTestCase {
         "focus_mode",
         "focus_mode_off",
         "focus_mode_on",
+        "learn_from_here",
         "playback_prompt_last_range",
         "playback_prompt_page_sub",
         "playback_prompt_reciter",
@@ -206,6 +207,7 @@ final class LocalizationCatalogTests: XCTestCase {
         "reading_mode_sepia",
         "recite_from_here",
         "share_ayah_card",
+        "teach_menu",
         "voice_follow_button",
         "voice_follow_settings_menu",
     ]

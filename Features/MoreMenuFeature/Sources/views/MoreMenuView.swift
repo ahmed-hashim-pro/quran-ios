@@ -93,6 +93,19 @@ private struct MoreMenuRootView: View {
                         empty
                     }
 
+                    viewBasedOn(state.teach, customCondition: store.mode == .arabic) {
+                        Button {
+                            store.openTeach()
+                        } label: {
+                            MoreMenuTeach()
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(BackgroundHighlightingStyle())
+                        .background(Color.systemBackground)
+
+                        empty
+                    }
+
                     viewBasedOn(state.focusMode) {
                         MoreMenuFocusMode(enabled: $store.focusModeEnabled)
                             .background(Color.systemBackground)

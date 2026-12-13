@@ -13,11 +13,19 @@ public struct PageGeometryActions: Equatable {
     let id: AnyHashable
     public var word: @MainActor (CGPoint) -> Word?
     public var verse: @MainActor (CGPoint) -> AyahNumber?
+    /// The frame, in the window, that a verse covers on this page, or nil when it is not on it.
+    public var verseFrame: @MainActor (AyahNumber) -> CGRect?
 
-    public init(id: some Hashable, word: @escaping (CGPoint) -> Word?, verse: @escaping (CGPoint) -> AyahNumber?) {
+    public init(
+        id: some Hashable,
+        word: @escaping (CGPoint) -> Word?,
+        verse: @escaping (CGPoint) -> AyahNumber?,
+        verseFrame: @escaping (AyahNumber) -> CGRect? = { _ in nil }
+    ) {
         self.id = id
         self.word = word
         self.verse = verse
+        self.verseFrame = verseFrame
     }
 
     public nonisolated static func == (lhs: PageGeometryActions, rhs: PageGeometryActions) -> Bool {

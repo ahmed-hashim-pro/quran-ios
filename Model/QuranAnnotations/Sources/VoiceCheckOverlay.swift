@@ -10,11 +10,12 @@ import QuranKit
 public struct VoiceCheckOverlay: Equatable {
     // MARK: Lifecycle
 
-    public init(marks: Set<Word> = [], tajweedMarks: Set<Word> = [], hideFrom: Word? = nil, peek: Word? = nil) {
+    public init(marks: Set<Word> = [], tajweedMarks: Set<Word> = [], hideFrom: Word? = nil, peek: Word? = nil, hideTo: Int = 0) {
         self.marks = marks
         self.tajweedMarks = tajweedMarks
         self.hideFrom = hideFrom
         self.peek = peek
+        self.hideTo = hideTo
     }
 
     // MARK: Public
@@ -27,8 +28,15 @@ public struct VoiceCheckOverlay: Equatable {
     /// A word on the hidden line being pressed: that line shows until the finger lifts.
     public var peek: Word?
 
+    /// With `hideFrom`, the last ayah that may be hidden, as sura * 1000 + ayah; 0 for no limit. A lesson hides its
+    /// own piece and no more.
+    public var hideTo: Int
+
     public func hides(_ word: Word) -> Bool {
-        hideFrom.map { word >= $0 } ?? false
+        if hideTo > 0, word.verse.sura.suraNumber * 1000 + word.verse.ayah > hideTo {
+            return false
+        }
+        return hideFrom.map { word >= $0 } ?? false
     }
 
     /// The overlay for drawing one page.

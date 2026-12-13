@@ -7,6 +7,14 @@ import UIKit
 
 extension QuranViewController {
     func presentMemoriseBar(_ viewController: UIViewController?) {
+        presentStepBar(viewController, atTop: false)
+    }
+
+    func presentTeachBar(_ viewController: UIViewController?, atTop: Bool) {
+        presentStepBar(viewController, atTop: atTop)
+    }
+
+    private func presentStepBar(_ viewController: UIViewController?, atTop: Bool) {
         guard let quranView = view as? QuranView else {
             return
         }
@@ -19,7 +27,7 @@ extension QuranViewController {
             return
         }
         addChild(viewController)
-        quranView.setMemoriseBarView(viewController.view)
+        quranView.setMemoriseBarView(viewController.view, atTop: atTop)
         viewController.didMove(toParent: self)
     }
 

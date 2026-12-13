@@ -59,6 +59,8 @@ public struct AyahMenuInput {
     public var canShareCard = false
     /// Shows My Stream's Follow my recitation from here, which the listener answers in `reciteFromHere(_:)`.
     public var canRecite = false
+    /// Shows My Stream's Learn from here, which the listener answers in `learnFromHere(_:)`.
+    public var canLearn = false
 
     // MARK: Internal
 
@@ -102,6 +104,7 @@ public struct AyahMenuBuilder {
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
             canRecite: input.canRecite,
+            canLearn: input.canLearn,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #else
@@ -116,6 +119,7 @@ public struct AyahMenuBuilder {
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
             canRecite: input.canRecite,
+            canLearn: input.canLearn,
             shareLink: input.canShareText ? input.verses.first.flatMap { container.ayahShareLink(for: $0) } : nil
         )
         #endif

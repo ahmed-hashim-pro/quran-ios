@@ -38,6 +38,7 @@ final class AyahMenuViewController: UIViewController {
         #if QURAN_SYNC
         let tag: AsyncAction? = viewModel.canTag ? { [weak self] in self?.viewModel.tag() } : nil
         let reciteFromHere: AsyncAction? = viewModel.canRecite ? { [weak self] in self?.viewModel.reciteFromHere() } : nil
+        let learnFromHere: AsyncAction? = viewModel.canLearn ? { [weak self] in self?.viewModel.learnFromHere() } : nil
         var copy: AsyncAction?
         var share: AsyncAction?
         if viewModel.canShareText {
@@ -62,11 +63,13 @@ final class AyahMenuViewController: UIViewController {
             tag: tag,
             shareLink: shareLink,
             shareCard: shareCard,
-            reciteFromHere: reciteFromHere
+            reciteFromHere: reciteFromHere,
+            learnFromHere: learnFromHere
         )
         #else
         let tag: AsyncAction? = viewModel.canTag ? { [weak self] in self?.viewModel.tag() } : nil
         let reciteFromHere: AsyncAction? = viewModel.canRecite ? { [weak self] in self?.viewModel.reciteFromHere() } : nil
+        let learnFromHere: AsyncAction? = viewModel.canLearn ? { [weak self] in self?.viewModel.learnFromHere() } : nil
         var copy: AsyncAction?
         var share: AsyncAction?
         if viewModel.canShareText {
@@ -90,7 +93,8 @@ final class AyahMenuViewController: UIViewController {
             tag: tag,
             shareLink: shareLink,
             shareCard: shareCard,
-            reciteFromHere: reciteFromHere
+            reciteFromHere: reciteFromHere,
+            learnFromHere: learnFromHere
         )
         #endif
         let highlightingColor = viewModel.highlightingColor

@@ -83,6 +83,7 @@ protocol QuranPresentable: UIViewController {
     func presentAutoTurn(_ controller: AutoTurnController)
     func presentVoiceFollowOverlay(_ viewController: UIViewController)
     func presentMemoriseBar(_ viewController: UIViewController?)
+    func presentTeachBar(_ viewController: UIViewController?, atTop: Bool)
     func closeReader()
     func setAutoTurnChromeVisible(_ visible: Bool)
     func scrollPage(toFraction fraction: Double)
@@ -130,6 +131,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         var openHelp: QuranAdvancedOptionsOpener?
         var voiceFollow: QuranVoiceFollow?
         var memorise: QuranMemorise?
+        var teach: QuranTeach?
         var audioDownloadsBuilder: AudioDownloadsBuilder?
         var searchBuilder: SearchBuilder?
         var localTranslationsRetriever: LocalTranslationsRetriever?
@@ -253,6 +255,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         state.focusMode = .alwaysOn
         state.autoTurn = autoTurn == nil ? .alwaysOff : .conditional
         state.voiceFollow = isVoiceFollowAvailable ? .conditional : .alwaysOff
+        state.teach = isTeachFromPageAvailable ? .conditional : .alwaysOff
         state.advancedOptions = deps.openAdvancedOptions == nil ? .alwaysOff : .alwaysOn
         state.help = deps.openHelp == nil ? .alwaysOff : .alwaysOn
         let model = MoreMenuModel(isWordPointerActive: isWordPointerActive, isFocusModeActive: isFocusModeOn, state: state)
@@ -266,6 +269,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             deps.voiceFollow?.readerLeaving()
         }
         memoriseReader?.translationShowingChanged(quranMode == .translation)
+        teachReader?.translationShowingChanged(quranMode == .translation)
         presenter?.setVisiblePages(visiblePages)
         presenter?.setQuranMode(quranMode)
         let noTranslationsSelected = selectedTranslationsPreferences.selectedTranslationIds.isEmpty
@@ -599,6 +603,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         input.canShareCard = deps.shareCard != nil
         input.canShareText = ![.warsh, .qaloon].contains(readingPreferences.reading)
         input.canRecite = isVoiceFollowAvailable && quranMode == .arabic
+        input.canLearn = isTeachFromHereAvailable
         let ayahMenuViewController = deps.ayahMenuBuilder.build(withListener: self, input: input)
         presenter?.presentAyahMenu(ayahMenuViewController, in: sourceView, at: point)
     }
@@ -703,6 +708,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     /// Closed, or replaced by another reader: Memorise lets this one go, once.
     func readerLeftForGood() {
+        leaveTeach()
         guard let memorise = deps.memorise, memoriseReader != nil else {
             return
         }
@@ -798,19 +804,25 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     // MARK: Private
 
-    private let readingPreferences = ReadingPreferences.shared
+    let readingPreferences = ReadingPreferences.shared
     private let contentStatePreferences = QuranContentStatePreferences.shared
     private let selectedTranslationsPreferences = SelectedTranslationsPreferences.shared
     private let wordTextPreferences = WordTextPreferences.shared
 
-    private var deps: Deps
+    var deps: Deps
     private let input: QuranInput
-    private var audioBanner: AudioBannerViewModel?
+    var audioBanner: AudioBannerViewModel?
     private var hasTranslationStrip = false
     private var hasReadingModeBar = false
     private var hasVoiceFollow = false
-    private var memoriseReader: QuranMemoriseReader?
+    var memoriseReader: QuranMemoriseReader?
     private var hasMemorise = false
+    var teachReader: QuranTeachReader?
+    var hasTeach = false
+    var teachTeacherName: String?
+    var readerAppeared = false
+    var appIsActive = true
+    var teachCancellables: Set<AnyCancellable> = []
     /// The content loads again when its resources do, which must not play again.
     private var didPlayOnOpen = false
     private var cancellables: Set<AnyCancellable> = []
@@ -827,7 +839,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     private var contentViewController: ContentViewController?
 
-    private var contentViewModel: ContentViewModel? {
+    var contentViewModel: ContentViewModel? {
         didSet {
             visiblePageCancellable = contentViewModel?.$visiblePages
                 .sink { [weak self] in self?.setVisiblePages($0) }
@@ -867,6 +879,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             bottomBarsHeight: presenterBottomBarsHeight
         )
         audioBanner = viewModel
+        applyTeachHooks(to: viewModel)
         presenter?.presentAudioBanner(viewController)
         recitationCancellable = viewModel.isRecitingPublisher
             .filter { $0 }
@@ -885,6 +898,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         presentTranslationStripIfNeeded()
         presentReadingModeBarIfNeeded()
         attachMemoriseIfNeeded()
+        attachTeachIfNeeded()
         presenter?.startHiddenBarsTimer()
         restoreWordPointerIfNeeded()
     }
@@ -966,6 +980,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             resume: { [weak self] in self?.audioBanner?.resumeRecitation() },
             stop: { [weak self] in self?.audioBanner?.stopHostPlayback() },
             setBar: { [weak self] in self?.presenter?.presentMemoriseBar($0) },
+            end: { [weak self] in self?.memoriseReader = nil },
             close: { [weak self] in self?.presenter?.closeReader() }
         )
         memoriseReader = reader

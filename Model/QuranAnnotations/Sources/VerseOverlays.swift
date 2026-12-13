@@ -29,6 +29,10 @@ public struct VerseOverlays: Equatable {
 
     public var pointedWord: Word?
 
+    /// My Stream's Learn with the teacher: the ayahs of the piece being learned, drawn as a selection. It never scrolls
+    /// or turns the page; the lesson shows the piece itself.
+    public var lessonPiece: [AyahNumber] = []
+
     /// My Stream's voice follow: the ayah being recited, drawn as playback's is. It never scrolls or turns the
     /// page; voice follow turns pages itself.
     public var recitingVerse: AyahNumber?
@@ -48,6 +52,7 @@ extension VerseOverlays {
         overlays.navigationHighlight = navigationHighlight.flatMap { $0.page == page ? $0 : nil }
         overlays.colorHighlights = colorHighlights.filter { $0.key.page == page }
         overlays.notedVerses = notedVerses.filter { $0.page == page }
+        overlays.lessonPiece = lessonPiece.filter { $0.page == page }
         overlays.pointedWord = pointedWord.flatMap { $0.verse.page == page ? $0 : nil }
         overlays.recitingVerse = recitingVerse.flatMap { $0.page == page ? $0 : nil }
         overlays.recitedWord = recitedWord.flatMap { $0.verse.page == page ? $0 : nil }

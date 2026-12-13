@@ -164,6 +164,29 @@ public final class ContentViewModel: ObservableObject {
         overlays.recitedWord = word
     }
 
+    /// My Stream's Learn with the teacher: paints ayahs `from` to `to` as one selection, or none when both are nil.
+    public func highlightLessonPiece(from: AyahNumber?, to: AyahNumber?) {
+        guard let from, let to else {
+            overlays.lessonPiece = []
+            return
+        }
+        overlays.lessonPiece = from.array(to: to)
+    }
+
+    /// The frame, in the window, that ayahs `from` to `to` cover on the pages in view, or nil when none is on one.
+    public func frame(ofAyahsFrom from: AyahNumber, to: AyahNumber) -> CGRect? {
+        let verses = from.array(to: to).filter { visiblePages.contains($0.page) }
+        var union = CGRect.null
+        for verse in verses {
+            for action in geometryActions {
+                if let frame = action.verseFrame(verse), !frame.isNull {
+                    union = union.union(frame)
+                }
+            }
+        }
+        return union.isNull ? nil : union
+    }
+
     public func highlightReadingAyah(_ ayah: AyahNumber?) {
         if ayah != nil {
             // Playback takes over scrolling; don't pull the reader back to the navigated verse when it stops.

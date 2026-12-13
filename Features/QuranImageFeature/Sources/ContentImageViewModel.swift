@@ -140,6 +140,16 @@ class ContentImageViewModel: ObservableObject {
         return imagePage?.wordFrames.wordAtLocation(localPoint, imageScale: scale)
     }
 
+    func globalFrame(of verse: AyahNumber) -> CGRect? {
+        guard let frames = imagePage?.wordFrames.wordFramesForVerse(verse), !frames.isEmpty else {
+            return nil
+        }
+        return frames
+            .map { $0.rect.scaled(by: scale) }
+            .reduce(CGRect.null) { $0.union($1) }
+            .offsetBy(dx: imageFrame.minX, dy: imageFrame.minY)
+    }
+
     // MARK: Private
 
     private let imageDataService: ImageDataService

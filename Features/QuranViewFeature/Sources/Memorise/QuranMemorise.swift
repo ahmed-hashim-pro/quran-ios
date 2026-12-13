@@ -27,7 +27,8 @@ import UIKit
 ///   while the bars show and above voice follow's pill and hint while they show, else 24 pt above the safe area's
 ///   foot; leading and trailing follow the layout direction. The bar sizes its own height, as a `UIHostingController`
 ///   with `sizingOptions = .intrinsicContentSize` does. `setBar(nil)` removes it;
-/// - presents its sheets and alerts from `presenter`, and closes the reader with `close()`, as Back does.
+/// - presents its sheets and alerts from `presenter`, ends the routine in this reader with `end()` and closes the
+///   reader with `close()`, as Back does.
 ///
 /// Ayahs passed in belong to `reader.quran`, the open print's. A play asked for before the audio bar has loaded its
 /// reciters starts once it has. Everything runs on the main actor.
@@ -77,6 +78,7 @@ public final class QuranMemoriseReader {
         resume: @escaping () -> Void,
         stop: @escaping () -> Void,
         setBar: @escaping (UIViewController?) -> Void,
+        end: @escaping () -> Void,
         close: @escaping () -> Void
     ) {
         self.quran = quran
@@ -89,6 +91,7 @@ public final class QuranMemoriseReader {
         resumeAction = resume
         stopAction = stop
         setBarAction = setBar
+        endAction = end
         closeAction = close
     }
 
@@ -143,6 +146,12 @@ public final class QuranMemoriseReader {
         setBarAction(viewController)
     }
 
+    /// The routine is over while the reader stays: the reader lets go of it, as when it closes, but without calling
+    /// `readerLeaving`, and Learn with the teacher may start in it. Remove the step bar and stop the audio first.
+    public func end() {
+        endAction()
+    }
+
     /// Closes the reader, as Back does.
     public func close() {
         closeAction()
@@ -164,6 +173,7 @@ public final class QuranMemoriseReader {
     private let resumeAction: () -> Void
     private let stopAction: () -> Void
     private let setBarAction: (UIViewController?) -> Void
+    private let endAction: () -> Void
     private let closeAction: () -> Void
 }
 

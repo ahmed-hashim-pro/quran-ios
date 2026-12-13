@@ -26,9 +26,11 @@ public enum AyahMenuUI {
             tag: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
             shareCard: AsyncAction? = nil,
-            reciteFromHere: AsyncAction? = nil
+            reciteFromHere: AsyncAction? = nil,
+            learnFromHere: AsyncAction? = nil
         ) {
             self.reciteFromHere = reciteFromHere
+            self.learnFromHere = learnFromHere
             self.tag = tag
             self.shareLink = shareLink
             self.shareCard = shareCard
@@ -55,9 +57,11 @@ public enum AyahMenuUI {
             tag: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
             shareCard: AsyncAction? = nil,
-            reciteFromHere: AsyncAction? = nil
+            reciteFromHere: AsyncAction? = nil,
+            learnFromHere: AsyncAction? = nil
         ) {
             self.reciteFromHere = reciteFromHere
+            self.learnFromHere = learnFromHere
             self.tag = tag
             self.shareLink = shareLink
             self.shareCard = shareCard
@@ -95,6 +99,8 @@ public enum AyahMenuUI {
         let tag: AsyncAction?
         /// My Stream's Follow my recitation from here, shown only where its voice follow can run.
         let reciteFromHere: AsyncAction?
+        /// My Stream's Learn from here, shown only where the host app runs lessons.
+        let learnFromHere: AsyncAction?
         #if QURAN_SYNC
         let showReadingBookmarkMenu: AsyncAction
         #endif

@@ -113,8 +113,8 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     }
 
     /// My Stream's Memorise lays its step bar over the page, above the reading modes and voice follow's pill.
-    func setMemoriseBarView(_ barView: UIView?) {
-        memoriseBarSlot.setView(barView, in: self)
+    func setMemoriseBarView(_ barView: UIView?, atTop: Bool = false) {
+        memoriseBarSlot.setView(barView, in: self, atTop: atTop)
         pinMemoriseBar()
     }
 
@@ -427,7 +427,12 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     }
 
     private func pinMemoriseBar() {
-        memoriseBarSlot.pin(barsTop: readingModeBarView ?? audioView, barsShown: !audioBarHidden, voiceFollow: voiceFollowView)
+        memoriseBarSlot.pin(
+            barsTop: readingModeBarView ?? audioView,
+            barsShown: !audioBarHidden,
+            voiceFollow: voiceFollowView,
+            navigationBar: navigationBar
+        )
     }
 
     private var translationStripHidden: Bool {

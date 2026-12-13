@@ -56,6 +56,7 @@ extension VerseOverlays {
         }
         add(verses: playingVerses, color: Self.playingColor)
         add(verses: recitingVerse.map { [$0] } ?? [], color: Self.playingColor)
+        add(verses: lessonPiece, color: Self.selectionColor)
         add(verses: selectedVerses, color: Self.selectionColor)
         return versesByHighlights
     }

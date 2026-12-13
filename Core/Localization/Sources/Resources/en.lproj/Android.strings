@@ -164,6 +164,7 @@ little we can do to help with this.\
 data on your external SD card and later uninstall or clear data for Quran Android, all Quran\
 Android pages and audio will be deleted and you will have to download them again. Are you\
 sure you want to use the external SD card?";
+"learn_from_here" = "Learn from here";
 "loading" = "Loading…";
 "madani" = "Madani";
 "madani_description" = "The classic Madani script.";
@@ -359,6 +360,7 @@ Quran permission?";
 "tag_dlg_title" = "Tag";
 "tag_duplicate_tag_error" = "Tag name already exists!";
 "tag_name" = "Name";
+"teach_menu" = "Learn with the teacher";
 "timing_database" = "Required Files";
 "to" = "To";
 "translation_ayah" = "Ayah Translation/Tafseer";
