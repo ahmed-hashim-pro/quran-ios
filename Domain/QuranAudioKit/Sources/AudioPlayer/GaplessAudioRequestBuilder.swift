@@ -72,9 +72,10 @@ struct GaplessAudioRequestBuilder: QuranAudioRequestBuilder {
         to end: AyahNumber,
         frameRuns: Runs,
         requestRuns: Runs,
-        streaming: Bool
+        streaming: Bool,
+        teaching: Bool
     ) async throws -> QuranAudioRequest {
-        let range = try await timingRetriever.timing(for: reciter, from: start, to: end)
+        let range = try await timingRetriever.timing(for: reciter, from: start, to: end, teaching: teaching)
         let suraURLs = urlsToPlay(reciter: reciter, suras: range.timings.keys, streaming: streaming)
 
         var files: [AudioFile] = []
@@ -103,6 +104,13 @@ struct GaplessAudioRequestBuilder: QuranAudioRequestBuilder {
             }
             files.append(AudioFile(url: url, frames: frames))
             ayahs.append(fileAyahs)
+        }
+        if let teachingStop = range.teachingStop?.seconds, let lastFrame = files.last?.frames.last, teachingStop > lastFrame.startTime {
+            // A lesson's teacher reads the last ayah to its last word's end, not to where the next ayah starts.
+            files[files.count - 1] = AudioFile(
+                url: files[files.count - 1].url,
+                frames: files[files.count - 1].frames.dropLast() + [AudioFrame(startTime: lastFrame.startTime, endTime: teachingStop)]
+            )
         }
         let request = AudioRequest(files: files, endTime: range.endTime?.seconds, frameRuns: frameRuns, requestRuns: requestRuns)
         let quranRequest = GaplessAudioRequest(request: request, ayahs: ayahs, reciter: reciter)

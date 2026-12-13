@@ -19,9 +19,9 @@ import XCTest
 final class AudioBannerHarness {
     // MARK: Lifecycle
 
-    init(pages: [Page], beforeStart: (AudioBannerViewModel) -> Void = { _ in }) async {
+    init(pages: [Page], extraReciters: [Reciter] = [], beforeStart: (AudioBannerViewModel) -> Void = { _ in }) async {
         let bundle = SystemBundleFake()
-        bundle.arrays["reciters.plist"] = [reciter.toPlistDictionary()] as NSArray
+        bundle.arrays["reciters.plist"] = ([reciter] + extraReciters).map { $0.toPlistDictionary() } as NSArray
         let (downloadManager, _) = await downloads.makeDownloader()
         downloader = QuranAudioDownloader(baseURL: URL(validURL: "https://example.com"), downloader: downloadManager, fileSystem: fileSystem)
         listener = AudioBannerListenerFake(visiblePages: pages)
@@ -114,6 +114,11 @@ final class QueuingPlayerFake: QueuingPlayer {
     func playToEnd() {
         request = nil
         actions?.playbackEnded()
+    }
+
+    /// Reports a file that could not be played, as the real player does.
+    func fail(playing url: URL) {
+        actions?.playbackFailed(url)
     }
 
     func stepForward() {}

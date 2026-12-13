@@ -24,6 +24,19 @@ extension Reciter {
         )
     }
 
+    /// A gapped reciter whose folder, like Learn with the teacher's `husary`, is how the host names it.
+    public static var teacherReciter: Reciter {
+        Reciter(
+            id: 33,
+            nameKey: "reciter_teacher",
+            directory: "husary",
+            audioURL: baseURL.appendingPathComponent("husary"),
+            audioType: .gapped,
+            hasGaplessAlternative: false,
+            category: .arabic
+        )
+    }
+
     public static var gaplessReciter: Reciter {
         Reciter(
             id: 22,

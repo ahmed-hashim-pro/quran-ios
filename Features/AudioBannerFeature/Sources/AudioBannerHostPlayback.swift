@@ -19,6 +19,42 @@ public enum AudioBannerHostEvent: Equatable, Sendable {
     case stopped
 }
 
+/// What a lesson's teacher play does, as `AudioBannerHostEvent` for a play of the host's, with what a lesson's card
+/// shows while it prepares and why a play could not go on.
+public enum AudioBannerLessonEvent: Equatable, Sendable {
+    case playing(AyahNumber, timesPlayed: Int)
+    case paused
+    case resumed
+    /// The off Wi-Fi question about downloading is showing.
+    case askingToDownload
+    /// The audio is downloading, before it plays.
+    case downloading
+    /// The range played to its end.
+    case rangeEnded
+    /// The play ended before its end: stopped from the reader's audio bar or the lock screen, or replaced by another
+    /// play.
+    case stopped
+    /// The download was declined or cancelled, or it failed; the play ends.
+    case downloadFailed
+    /// A file could not be played (an empty or corrupt local file was deleted, so the next play downloads it
+    /// again); the play ends.
+    case playFailed
+
+    // MARK: Internal
+
+    /// What a play that does not tell downloads apart hears, and nil for what it is not told.
+    var hostEvent: AudioBannerHostEvent? {
+        switch self {
+        case .playing(let ayah, let timesPlayed): .playing(ayah, timesPlayed: timesPlayed)
+        case .paused: .paused
+        case .resumed: .resumed
+        case .rangeEnded: .rangeEnded
+        case .stopped, .downloadFailed, .playFailed: .stopped
+        case .askingToDownload, .downloading: nil
+        }
+    }
+}
+
 /// The play the host app started, until it ends.
 @MainActor
 final class AudioBannerHostPlayback {
@@ -37,16 +73,16 @@ final class AudioBannerHostPlayback {
         events != nil
     }
 
-    func begin(_ events: @escaping @MainActor (AudioBannerHostEvent) -> Void) {
+    func begin(_ events: @escaping @MainActor (AudioBannerLessonEvent) -> Void) {
         self.events = events
     }
 
-    func send(_ event: AudioBannerHostEvent) {
+    func send(_ event: AudioBannerLessonEvent) {
         events?(event)
     }
 
     /// Tells the host how its play ended, once, and stops telling it anything.
-    func end(_ event: AudioBannerHostEvent) {
+    func end(_ event: AudioBannerLessonEvent) {
         let events = events
         self.events = nil
         events?(event)
@@ -68,5 +104,5 @@ final class AudioBannerHostPlayback {
 
     // MARK: Private
 
-    private var events: (@MainActor (AudioBannerHostEvent) -> Void)?
+    private var events: (@MainActor (AudioBannerLessonEvent) -> Void)?
 }

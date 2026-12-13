@@ -22,6 +22,7 @@ import BatchDownloader
 import Foundation
 import QuranAudio
 import QuranKit
+import ReciterService
 import SystemDependencies
 import Utilities
 
@@ -37,15 +38,17 @@ public struct QuranAudioDownloader: Sendable {
     // MARK: Public
 
     public func downloaded(reciter: Reciter, from start: AyahNumber, to end: AyahNumber) async -> Bool {
+        let audioFiles = AudioFiles(fileSystem: fileSystem)
         let files = filesForReciter(reciter, from: start, to: end)
-        return files.allSatisfy { fileSystem.fileExists(at: $0.destination) }
+        // Every file is checked, so each unusable one goes.
+        return files.map { audioFiles.usableOrDelete($0.destination.url) }.allSatisfy { $0 }
     }
 
     public func download(from start: AyahNumber, to end: AyahNumber, reciter: Reciter) async throws -> DownloadBatchResponse {
         // get downloads
         let files = reciter
             .audioFiles(baseURL: baseURL, from: start, to: end)
-            .filter { !$0.local.isReachable }
+            .filter { !AudioFiles().usableOrDelete($0.local.url) }
             .map { DownloadRequest(url: $0.remote, destination: $0.local) }
         let request = DownloadBatchRequest(requests: files)
         // create downloads
@@ -63,7 +66,7 @@ public struct QuranAudioDownloader: Sendable {
         }
         // Only the extracted .db counts as ready; a partial/corrupt .zip is not sufficient
         // and would cause unzip to fail. AudioUnzipper handles .zip → .db extraction.
-        return fileSystem.fileExists(at: dbPath)
+        return AudioFiles(fileSystem: fileSystem).timingDatabaseUsableOrDelete(dbPath.url, archive: reciter.localZipPath?.url)
     }
 
     public func downloadDatabase(reciter: Reciter) async throws -> DownloadBatchResponse {

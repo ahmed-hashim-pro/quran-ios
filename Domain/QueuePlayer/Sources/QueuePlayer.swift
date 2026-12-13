@@ -16,12 +16,14 @@ public struct QueuePlayerActions: Sendable {
         playbackEnded: @Sendable @MainActor @escaping () -> Void,
         playbackRateChanged: @Sendable @MainActor @escaping (Float) -> Void,
         audioFrameChanged: @Sendable @MainActor @escaping (Int, Int, Int, AVPlayerItem, TimeInterval?) -> Void,
-        durationLoaded: @Sendable @MainActor @escaping (TimeInterval) -> Void
+        durationLoaded: @Sendable @MainActor @escaping (TimeInterval) -> Void,
+        playbackFailed: @Sendable @MainActor @escaping (URL) -> Void = { _ in }
     ) {
         self.playbackEnded = playbackEnded
         self.playbackRateChanged = playbackRateChanged
         self.audioFrameChanged = audioFrameChanged
         self.durationLoaded = durationLoaded
+        self.playbackFailed = playbackFailed
     }
 
     // MARK: Internal
@@ -33,6 +35,8 @@ public struct QueuePlayerActions: Sendable {
     let audioFrameChanged: @Sendable @MainActor (Int, Int, Int, AVPlayerItem, TimeInterval?) -> Void
     /// The playing file's duration finished loading; zero when it couldn't be read.
     let durationLoaded: @Sendable @MainActor (TimeInterval) -> Void
+    /// The playing file could not be played, such as an empty or corrupt one. It comes before the playback ends.
+    let playbackFailed: @Sendable @MainActor (URL) -> Void
 }
 
 @MainActor
@@ -127,6 +131,9 @@ public class QueuePlayer {
             },
             durationLoaded: { [weak self] in
                 self?.actions?.durationLoaded($0)
+            },
+            playbackFailed: { [weak self] in
+                self?.actions?.playbackFailed($0)
             }
         )
     }

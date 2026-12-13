@@ -21,7 +21,20 @@
 import QuranAudio
 import QuranKit
 
+/// A sura's ayah start times and teaching stops, in milliseconds on the sura's clock, by ayah. Ayah 0 holds the
+/// basmalah's start and 999 the end of the sura. The stops are empty for a database with no word timings.
+public struct TeachingTimings: Equatable, Sendable {
+    public init(starts: [Int: Int], stops: [Int: Int]) {
+        self.starts = starts
+        self.stops = stops
+    }
+
+    public let starts: [Int: Int]
+    public let stops: [Int: Int]
+}
+
 public protocol AyahTimingPersistence {
     func getVersion() async throws -> Int
     func getOrderedTimingForSura(startAyah: AyahNumber) async throws -> SuraTiming
+    func getTeachingTimings(sura: Int) async throws -> TeachingTimings
 }

@@ -20,12 +20,14 @@ public struct QuranAudioPlayerActions: Sendable {
         playbackEnded: @Sendable @MainActor @escaping () -> Void,
         playbackPaused: @Sendable @MainActor @escaping () -> Void,
         playbackResumed: @Sendable @MainActor @escaping () -> Void,
-        playing: @Sendable @MainActor @escaping (_ ayah: AyahNumber, _ timesPlayed: Int) -> Void
+        playing: @Sendable @MainActor @escaping (_ ayah: AyahNumber, _ timesPlayed: Int) -> Void,
+        playbackFailed: @Sendable @MainActor @escaping () -> Void = {}
     ) {
         self.playbackEnded = playbackEnded
         self.playbackPaused = playbackPaused
         self.playbackResumed = playbackResumed
         self.playing = playing
+        self.playbackFailed = playbackFailed
     }
 
     // MARK: Internal
@@ -36,6 +38,9 @@ public struct QuranAudioPlayerActions: Sendable {
     /// The ayah starting, and the time it is playing in its verse repeats (1 the first time), as quran_android's
     /// audio broadcast carries `times_played`.
     let playing: @Sendable @MainActor (_ ayah: AyahNumber, _ timesPlayed: Int) -> Void
+    /// A file could not be played; a local one is deleted, so the next play downloads it again. The playback ends
+    /// right after.
+    let playbackFailed: @Sendable @MainActor () -> Void
 }
 
 @MainActor
@@ -107,7 +112,8 @@ public class QuranAudioPlayer {
         listRuns: Runs,
         verseDelay: VerseDelay = .none,
         repetitionDelay: RepetitionDelay = .none,
-        streaming: Bool = false
+        streaming: Bool = false,
+        teaching: Bool = false
     ) async throws {
         let details: [String: Any] = [
             "startAyah": start,
@@ -118,12 +124,13 @@ public class QuranAudioPlayer {
             "verseDelay": verseDelay,
             "repetitionDelay": repetitionDelay,
             "streaming": streaming,
+            "teaching": teaching,
         ]
         logger.notice("Playing \(details.map { "\($0): \($1)" }.joined(separator: ", "))")
         try await unzipper.unzip(reciter: reciter)
 
         let builder = getAudioRequestBuilder(for: reciter)
-        var audioRequest = try await builder.buildRequest(with: reciter, from: start, to: end, frameRuns: verseRuns, requestRuns: listRuns, streaming: streaming)
+        var audioRequest = try await builder.buildRequest(with: reciter, from: start, to: end, frameRuns: verseRuns, requestRuns: listRuns, streaming: streaming, teaching: teaching)
         audioRequest = audioRequest.withVerseDelay(verseDelay)
         audioRequest = audioRequest.withRepetitionDelay(repetitionDelay)
         let request = audioRequest.getRequest()
@@ -178,6 +185,14 @@ public class QuranAudioPlayer {
         actions?.playing(ayah, timesPlayed)
     }
 
+    private func playbackFailed(url: URL) {
+        logger.error("Cannot play \(url)")
+        if url.isFileURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        actions?.playbackFailed()
+    }
+
     private func durationLoaded(_ duration: TimeInterval) {
         guard audioRequest != nil else {
             return
@@ -210,6 +225,9 @@ public class QuranAudioPlayer {
             },
             durationLoaded: { [weak self] in
                 self?.durationLoaded($0)
+            },
+            playbackFailed: { [weak self] in
+                self?.playbackFailed(url: $0)
             }
         )
     }

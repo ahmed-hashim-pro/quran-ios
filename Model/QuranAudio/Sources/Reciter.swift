@@ -53,8 +53,6 @@ public struct Reciter: Hashable, Identifiable, Sendable {
     public let audioType: AudioType
     public let hasGaplessAlternative: Bool
     public let category: Category
-
-    // MARK: Internal
-
-    let directory: String
+    /// The reciter's folder name, which is also its `path` in the reciter list.
+    public let directory: String
 }

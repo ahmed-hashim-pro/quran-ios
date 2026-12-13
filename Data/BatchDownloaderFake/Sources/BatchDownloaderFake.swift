@@ -91,13 +91,14 @@ public final class BatchDownloaderTestContext: Sendable {
         to destination: RelativeFilePath,
         from location: URL,
         downloader: DownloadManager,
-        session: NetworkSessionFake
+        session: NetworkSessionFake,
+        declaredLength: Int? = nil
     ) async throws {
         let request = DownloadRequest(url: URL(validURL: "https://example.com/\(UUID().uuidString)"), destination: destination)
         let batch = try await downloader.download(DownloadBatchRequest(requests: [request]))
         let details = await batch.details(of: request)
         let task = try XCTUnwrap(details.task as? SessionTask)
-        await session.completeDownloadTask(task, location: location, totalBytes: 100, progressLoops: 1)
+        await session.completeDownloadTask(task, location: location, totalBytes: 100, progressLoops: 1, declaredLength: declaredLength)
         for try await _ in batch.progress { }
     }
 

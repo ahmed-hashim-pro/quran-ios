@@ -8,6 +8,7 @@
 
 import AdvancedAudioOptionsFeature
 import Analytics
+import AudioTimingService
 import BatchDownloader
 import Combine
 import Crashing
@@ -142,10 +143,81 @@ public final class AudioBannerViewModel: ObservableObject {
             verseRuns: .finite(max(1, verseRuns)),
             listRuns: .finite(1),
             verseDelay: preferences.verseDelay,
-            repetitionDelay: preferences.repetitionDelay
+            repetitionDelay: preferences.repetitionDelay,
+            byHost: true
+        )
+        host.begin { event in
+            if let hostEvent = event.hostEvent {
+                events(hostEvent)
+            }
+        }
+    }
+
+    /// My Stream's Learn with the teacher: plays `from` to `to` `times` times, each ayah once, with the reciter whose
+    /// folder (`Reciter.directory`) is `reciterPath`, without changing the picked reciter, the recent reciters or the
+    /// saved repeats. It streams or downloads by the reader's rules and asks its own off Wi-Fi question; the range's
+    /// last ayah ends at the end of its last word when the teacher's timing database has word timings. False when no
+    /// reciter has that path. A play asked for before the reciters load starts once they have. `events` hears this play
+    /// until it ends, and nothing after; the host's `stopHostPlayback()` or its next play ends it quietly.
+    @discardableResult
+    public func playForTeacher(
+        reciterPath: String,
+        from: AyahNumber,
+        to: AyahNumber,
+        times: Int,
+        events: @escaping @MainActor (AudioBannerLessonEvent) -> Void
+    ) -> Bool {
+        let known = reciters.isEmpty ? reciterRetreiver.recitersNow() : reciters
+        guard let teacher = known.first(where: { $0.directory == reciterPath }) else {
+            return false
+        }
+        guard hasStarted else {
+            host.pending = { [weak self] in
+                self?.playForTeacher(reciterPath: reciterPath, from: from, to: to, times: times, events: events)
+            }
+            return true
+        }
+        host.pending = nil
+        host.cancel()
+        logger.info("AudioBanner: teacher \(reciterPath) playing from \(from) to \(to), \(times) times")
+        play(
+            from: from,
+            to: to,
+            verseRuns: .finite(1),
+            listRuns: .finite(max(1, times)),
+            verseDelay: .none,
+            repetitionDelay: .none,
+            teacher: teacher,
+            byHost: true
         )
         host.begin(events)
+        return true
     }
+
+    /// One reading of ayahs `from...to` of `sura` by the reciter at `reciterPath`, in milliseconds, from its timing
+    /// database when it is on the phone; zero when unknown. Begin is the start of `from`; end is the stop of `to`, else
+    /// the start of the next ayah, else the sura's end.
+    public func teacherSpanMilliseconds(reciterPath: String, sura: Int, from: Int, to: Int) async -> Int {
+        let known = reciters.isEmpty ? reciterRetreiver.recitersNow() : reciters
+        guard let teacher = known.first(where: { $0.directory == reciterPath }) else {
+            return 0
+        }
+        return await ReciterTimingRetriever().teacherSpanMilliseconds(for: teacher, sura: sura, from: from, to: to)
+    }
+
+    /// While set, the bar shows this name as the reciter, as a lesson shows its teacher; nil shows the picked
+    /// reciter again. Display only: nothing is selected or saved.
+    public var displayedReciterName: String? {
+        get { shownReciterName }
+        set { shownReciterName = newValue }
+    }
+
+    /// Asked when the bar's Play is pressed; true when the host took it, as a lesson hearing the teacher again.
+    public var swallowsBannerPlay: (@MainActor () -> Bool)?
+
+    /// The reader started a play of its own (the bar's Play, an ayah's play, Read & listen, the lock screen): a lesson
+    /// is over. Not told for the host's own plays.
+    public var onReaderPlayback: (@MainActor () -> Void)?
 
     /// Pauses a recitation that plays; the host hears `.paused`.
     public func pauseRecitation() {
@@ -213,10 +285,11 @@ public final class AudioBannerViewModel: ObservableObject {
     }
 
     var audioBannerState: AudioBannerState {
-        switch playingState {
-        case .playing: .playing(paused: false, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
-        case .paused: .playing(paused: true, reciter: selectedReciter?.localizedName ?? "", nowPlaying: nowPlaying)
-        case .stopped: .readyToPlay(reciter: selectedReciter?.localizedName ?? "")
+        let reciter = shownReciterName ?? selectedReciter?.localizedName ?? ""
+        return switch playingState {
+        case .playing: .playing(paused: false, reciter: reciter, nowPlaying: nowPlaying)
+        case .paused: .playing(paused: true, reciter: reciter, nowPlaying: nowPlaying)
+        case .stopped: .readyToPlay(reciter: reciter)
         case .downloading(let progress): .downloading(progress: progress)
         case .confirmingDownload: .confirmingDownload
         }
@@ -270,6 +343,9 @@ public final class AudioBannerViewModel: ObservableObject {
     /// May differ from the selected reciter: quran_android's bar takes a new reciter for the next play.
     private var playingReciter: Reciter?
     @Published private var playingAyah: AyahNumber?
+    @Published private var shownReciterName: String?
+    /// The play under way is a lesson's teacher: the toasts about it would only crowd the lesson's own card.
+    private var playsForTeacher = false
 
     private let analytics: AnalyticsLibrary
     private let reciterRetreiver: ReciterDataRetriever
@@ -409,13 +485,18 @@ public final class AudioBannerViewModel: ObservableObject {
         verseDelay: VerseDelay,
         repetitionDelay: RepetitionDelay,
         forcingStream: Bool = false,
+        teacher: Reciter? = nil,
+        byHost: Bool = false,
         downloadsOffWiFi: Bool = false
     ) {
         // Allowing the download off Wi-Fi plays the same request again, which carries on the host's play.
         if !downloadsOffWiFi {
+            if !byHost {
+                onReaderPlayback?()
+            }
             host.end(.stopped)
         }
-        guard let selectedReciter else {
+        guard let reciter = teacher ?? selectedReciter else {
             return
         }
         playAllowingDownload = nil
@@ -423,34 +504,39 @@ public final class AudioBannerViewModel: ObservableObject {
         let generation = host.generation
         let end = to ?? lastAyahFinder.findLastAyah(startAyah: from)
         audioRange = (start: from, end: end)
-        playingReciter = selectedReciter
+        playingReciter = reciter
+        playsForTeacher = teacher != nil
         self.verseRuns = verseRuns
         self.listRuns = listRuns
         self.verseDelay = verseDelay
         self.repetitionDelay = repetitionDelay
 
-        recentRecitersService.updateRecentRecitersList(selectedReciter)
+        if teacher == nil {
+            recentRecitersService.updateRecentRecitersList(reciter)
+        }
 
         let replayAllowingDownload: () -> Void = { [weak self] in
             self?.play(
                 from: from, to: to, verseRuns: verseRuns, listRuns: listRuns,
-                verseDelay: verseDelay, repetitionDelay: repetitionDelay, forcingStream: forcingStream, downloadsOffWiFi: true
+                verseDelay: verseDelay, repetitionDelay: repetitionDelay, forcingStream: forcingStream,
+                teacher: teacher, byHost: byHost, downloadsOffWiFi: true
             )
         }
 
         cancellableTasks.task { [weak self] in
+            var downloading = false
             do {
                 var streaming = AudioPreferences.shared.streamingEnabled
                 if forcingStream, !streaming {
                     // As on Android, audio already on the device plays from it.
-                    let downloaded = await self?.downloader.downloaded(reciter: selectedReciter, from: from, to: end) ?? true
+                    let downloaded = await self?.downloader.downloaded(reciter: reciter, from: from, to: end) ?? true
                     streaming = !downloaded
                 }
 
                 if streaming {
                     // For gapless streaming, the timing database must still be available locally.
-                    if case .gapless = selectedReciter.audioType {
-                        let dbReady = self?.downloader.databaseDownloaded(reciter: selectedReciter) ?? true
+                    if case .gapless = reciter.audioType {
+                        let dbReady = self?.downloader.databaseDownloaded(reciter: reciter) ?? true
                         logger.info("AudioBanner: streaming gapless – database ready? \(dbReady)")
                         if !dbReady {
                             guard await self?.mayDownload(
@@ -459,7 +545,9 @@ public final class AudioBannerViewModel: ObservableObject {
                                 return
                             }
                             self?.playingState = .downloading(progress: 0)
-                            let download = try await self?.downloader.downloadDatabase(reciter: selectedReciter)
+                            self?.host.send(.downloading)
+                            downloading = true
+                            let download = try await self?.downloader.downloadDatabase(reciter: reciter)
                             guard let download else {
                                 logger.info("AudioBanner: couldn't create database download request")
                                 return
@@ -469,7 +557,7 @@ public final class AudioBannerViewModel: ObservableObject {
                         }
                     }
                 } else {
-                    let downloaded = await self?.downloader.downloaded(reciter: selectedReciter, from: from, to: end) ?? true
+                    let downloaded = await self?.downloader.downloaded(reciter: reciter, from: from, to: end) ?? true
                     logger.info("AudioBanner: reciter downloaded? \(downloaded)")
                     if !downloaded {
                         guard await self?.mayDownload(
@@ -478,7 +566,8 @@ public final class AudioBannerViewModel: ObservableObject {
                             return
                         }
                         self?.startDownloading()
-                        let download = try await self?.downloader.download(from: from, to: end, reciter: selectedReciter)
+                        downloading = true
+                        let download = try await self?.downloader.download(from: from, to: end, reciter: reciter)
                         guard let download else {
                             logger.info("AudioBanner: couldn't create a download request")
                             return
@@ -497,17 +586,18 @@ public final class AudioBannerViewModel: ObservableObject {
                 }
 
                 try await audioPlayer.play(
-                    reciter: selectedReciter,
+                    reciter: reciter,
                     rate: playbackRate,
                     from: from, to: end,
                     verseRuns: verseRuns, listRuns: listRuns,
                     verseDelay: verseDelay,
                     repetitionDelay: repetitionDelay,
-                    streaming: streaming
+                    streaming: streaming,
+                    teaching: teacher != nil
                 )
                 playingStarted()
             } catch {
-                self?.playbackFailed(error)
+                self?.playbackFailed(error, whileDownloading: downloading)
             }
         }
     }
@@ -568,6 +658,7 @@ public final class AudioBannerViewModel: ObservableObject {
         logger.info("AudioBanner: asking before downloading off Wi-Fi")
         self.playAllowingDownload = playAllowingDownload
         playingState = .confirmingDownload
+        host.send(.askingToDownload)
         return false
     }
 
@@ -598,7 +689,8 @@ public final class AudioBannerViewModel: ObservableObject {
             playbackEnded: { [weak self] in self?.audioPlaybackEnded() },
             playbackPaused: { [weak self] in self?.playbackPaused() },
             playbackResumed: { [weak self] in self?.playbackResumed() },
-            playing: { [weak self] in self?.playing(ayah: $0, timesPlayed: $1) }
+            playing: { [weak self] in self?.playing(ayah: $0, timesPlayed: $1) },
+            playbackFailed: { [weak self] in self?.playerFailed() }
         )
         audioPlayer.setActions(actions)
     }
@@ -623,7 +715,7 @@ public final class AudioBannerViewModel: ObservableObject {
 
     /// The player stopped, not a download ending.
     private func audioPlaybackEnded() {
-        let end: AudioBannerHostEvent = host.stopsByRequest ? .stopped : .rangeEnded
+        let end: AudioBannerLessonEvent = host.stopsByRequest ? .stopped : .rangeEnded
         playbackEnded()
         host.end(end)
     }
@@ -645,8 +737,9 @@ public final class AudioBannerViewModel: ObservableObject {
     private func startDownloading() {
         logger.info("AudioBanner: will start downloading")
         playingState = .downloading(progress: 0)
+        host.send(.downloading)
 
-        guard let audioRange else {
+        guard !playsForTeacher, let audioRange else {
             return
         }
         let message = audioMessage("audio.downloading.message", audioRange: audioRange)
@@ -665,7 +758,7 @@ public final class AudioBannerViewModel: ObservableObject {
         remoteCommandsHandler?.startListening()
         playingState = .playing
 
-        guard let audioRange else {
+        guard !playsForTeacher, let audioRange else {
             return
         }
 
@@ -675,11 +768,18 @@ public final class AudioBannerViewModel: ObservableObject {
         })
     }
 
-    private func playbackFailed(_ error: Error) {
+    private func playbackFailed(_ error: Error, whileDownloading: Bool) {
         logger.info("AudioBanner: failed to playing audio. \(error)")
         self.error = error
         playbackEnded()
-        host.end(.stopped)
+        host.end(whileDownloading ? .downloadFailed : .playFailed)
+    }
+
+    /// A file could not be played, and was deleted if it was local. Nothing is shown: the next play downloads it again.
+    private func playerFailed() {
+        logger.error("AudioBanner: a file could not be played")
+        playbackEnded()
+        host.end(.playFailed)
     }
 
     private func audioMessage(_ format: String, audioRange: AudioRange) -> MultipartText {
@@ -692,6 +792,9 @@ public final class AudioBannerViewModel: ObservableObject {
 extension AudioBannerViewModel {
     func playFromBanner() {
         logger.info("AudioBanner: play button tapped. State: \(playingState)")
+        if swallowsBannerPlay?() == true {
+            return
+        }
         playCurrentPageOrAskWhere()
     }
 
@@ -756,14 +859,14 @@ extension AudioBannerViewModel {
         logger.info("AudioBanner: decline download tapped. State: \(playingState)")
         playAllowingDownload = nil
         playbackEnded()
-        host.end(.stopped)
+        host.end(.downloadFailed)
     }
 
     func cancelDownload() async {
         logger.info("AudioBanner: cancel download tapped. State: \(playingState)")
         await downloader.cancelAllAudioDownloads()
         playbackEnded()
-        host.end(.stopped)
+        host.end(.downloadFailed)
     }
 }
 

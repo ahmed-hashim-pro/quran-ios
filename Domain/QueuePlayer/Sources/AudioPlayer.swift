@@ -190,6 +190,13 @@ class AudioPlayer {
             }
             playedToEnd()
         }
+        player.onFailed = { [weak self, weak player] in
+            guard let self, let player, player === self.player else {
+                return
+            }
+            actions?.playbackFailed(url)
+            stop()
+        }
         return player
     }
 

@@ -33,6 +33,11 @@ public struct ReciterDataRetriever: Sendable {
     // MARK: Public
 
     public func getReciters() async -> [Reciter] {
+        recitersNow()
+    }
+
+    /// `getReciters()` for a caller that cannot wait: reading the list takes no time.
+    public func recitersNow() -> [Reciter] {
         let array = bundle.readArray(resource: "reciters", withExtension: "plist")
         // swiftlint:disable force_cast
         let recitersArray = array as! [NSDictionary]

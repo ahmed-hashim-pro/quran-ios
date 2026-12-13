@@ -14,6 +14,7 @@ final class Player {
 
     deinit {
         rateObservation?.invalidate()
+        statusObservation?.invalidate()
         if let endObservation {
             NotificationCenter.default.removeObserver(endObservation)
         }
@@ -34,6 +35,13 @@ final class Player {
                 Task {
                     await self.onRateChanged?(rate)
                 }
+            }
+        }
+
+        statusObservation = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                self?.onFailed?()
             }
         }
 
@@ -71,6 +79,8 @@ final class Player {
     var onRateChanged: (@Sendable @MainActor (Float) -> Void)?
     var onDurationLoaded: (@Sendable @MainActor (TimeInterval) -> Void)?
     var onPlayedToEnd: (@Sendable @MainActor () -> Void)?
+    /// The file cannot be played.
+    var onFailed: (@Sendable @MainActor () -> Void)?
 
     let asset: PlayerAsset
     let playerItem: AVPlayerItem
@@ -126,6 +136,8 @@ final class Player {
     private var rateObservation: NSKeyValueObservation? {
         didSet { oldValue?.invalidate() }
     }
+
+    private var statusObservation: NSKeyValueObservation?
 
     private var endObservation: NSObjectProtocol?
 

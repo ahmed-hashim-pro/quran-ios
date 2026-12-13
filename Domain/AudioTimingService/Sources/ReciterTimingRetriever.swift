@@ -20,10 +20,13 @@ public struct ReciterTimingRetriever {
 
     // MARK: Public
 
+    /// With `teaching`, the range also carries where the last ayah stops: the end of its last word, when the
+    /// timing database has word timings.
     public func timing(
         for reciter: Reciter,
         from start: AyahNumber,
-        to end: AyahNumber
+        to end: AyahNumber,
+        teaching: Bool = false
     ) async throws -> RangeTiming {
         let suras = start.sura.array(to: end.sura)
         let timings = try await retrieveTiming(for: reciter, suras: suras)
@@ -34,7 +37,23 @@ public struct ReciterTimingRetriever {
         // filter out uneeded timings
         let filteredTimings = filteredTimings(timings: timings, from: start, to: end)
 
-        return RangeTiming(timings: filteredTimings, endTime: endTime)
+        let teachingStop = teaching ? try await teachingStop(for: reciter, at: end) : nil
+        return RangeTiming(timings: filteredTimings, endTime: endTime, teachingStop: teachingStop)
+    }
+
+    /// One reading of `from...to` of `sura` in milliseconds from the reciter's downloaded timing database; zero
+    /// when there is none or it does not cover the piece.
+    public func teacherSpanMilliseconds(for reciter: Reciter, sura: Int, from: Int, to: Int) async -> Int {
+        guard let filePath = reciter.localDatabasePath, filePath.isReachable else {
+            return 0
+        }
+        do {
+            let timings = try await persistenceFactory(filePath.url).getTeachingTimings(sura: sura)
+            return TeacherSpan.milliseconds(starts: timings.starts, stops: timings.stops, from: from, to: to)
+        } catch {
+            logger.error("Cannot read the teacher's timings. Error: \(error)")
+            return 0
+        }
     }
 
     // MARK: Internal
@@ -55,6 +74,14 @@ public struct ReciterTimingRetriever {
             result[sura] = timings
         }
         return result
+    }
+
+    private func teachingStop(for reciter: Reciter, at ayah: AyahNumber) async throws -> Timing? {
+        guard let filePath = reciter.localDatabasePath else {
+            return nil
+        }
+        let timings = try await persistenceFactory(filePath.url).getTeachingTimings(sura: ayah.sura.suraNumber)
+        return timings.stops[ayah.ayah].map { Timing(time: $0) }
     }
 
     private func getEndTime(timings: [Sura: SuraTiming], from start: AyahNumber, to end: AyahNumber) -> Timing? {

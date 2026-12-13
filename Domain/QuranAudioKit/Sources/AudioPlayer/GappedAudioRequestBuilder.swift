@@ -69,7 +69,8 @@ final class GappedAudioRequestBuilder: QuranAudioRequestBuilder {
         to end: AyahNumber,
         frameRuns: Runs,
         requestRuns: Runs,
-        streaming: Bool
+        streaming: Bool,
+        teaching: Bool
     ) async throws -> QuranAudioRequest {
         let (urls, ayahs) = urlsToPlay(reciter: reciter, from: start, to: end, requestRuns: requestRuns, streaming: streaming)
         let files = urls.map {

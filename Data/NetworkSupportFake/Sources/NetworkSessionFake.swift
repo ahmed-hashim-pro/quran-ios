@@ -72,7 +72,10 @@ public final class NetworkSessionFake: NetworkSession, @unchecked Sendable {
         )
     }
 
-    public func completeDownloadTask(_ task: SessionTask, location: URL, totalBytes: Int, progressLoops: Int) async {
+    /// `declaredLength` is the Content-Length the response promises, which a short body falls under.
+    public func completeDownloadTask(
+        _ task: SessionTask, location: URL, totalBytes: Int, progressLoops: Int, declaredLength: Int? = nil
+    ) async {
         let step = Int64(1 / Double(progressLoops) * Double(totalBytes))
         for i in 0 ... progressLoops {
             let written = Int64(Double(i) / Double(progressLoops) * Double(totalBytes))
@@ -80,7 +83,12 @@ public final class NetworkSessionFake: NetworkSession, @unchecked Sendable {
             await Task.megaYield()
         }
 
-        task.response = HTTPURLResponse(url: task.originalRequest!.url!, statusCode: 200, httpVersion: nil, headerFields: nil)
+        task.response = HTTPURLResponse(
+            url: task.originalRequest!.url!,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: declaredLength.map { ["Content-Length": "\($0)"] }
+        )
         await delegate?.networkSession(self, downloadTask: task, didFinishDownloadingTo: location)
         await delegate?.networkSession(self, task: task, didCompleteWithError: nil)
         downloads = downloads.filter { $0 == task }

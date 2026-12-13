@@ -25,7 +25,8 @@ public struct AudioUnzipper {
             return
         }
 
-        guard !dbFile.isReachable else {
+        // An empty or unreadable database left behind would otherwise never be unzipped again.
+        guard !AudioFiles().timingDatabaseUsableOrDelete(dbFile, archive: nil) else {
             return
         }
 

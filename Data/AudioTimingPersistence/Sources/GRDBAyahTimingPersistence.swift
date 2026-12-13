@@ -57,6 +57,31 @@ public struct GRDBAyahTimingPersistence: AyahTimingPersistence {
         }
     }
 
+    public func getTeachingTimings(sura: Int) async throws -> TeachingTimings {
+        try await db.read { db in
+            // Older databases have no words column: the ordinary stops stand.
+            let hasWords: Bool
+            let rows: [Row]
+            do {
+                rows = try Row.fetchAll(db, sql: "SELECT ayah, time, words FROM timings WHERE sura = ?", arguments: [sura])
+                hasWords = true
+            } catch {
+                rows = try Row.fetchAll(db, sql: "SELECT ayah, time FROM timings WHERE sura = ?", arguments: [sura])
+                hasWords = false
+            }
+            var starts: [Int: Int] = [:]
+            var stops: [Int: Int] = [:]
+            for row in rows {
+                let ayah: Int = row["ayah"]
+                starts[ayah] = row["time"]
+                if hasWords, let stop = WordTimings.stop(row["words"]) {
+                    stops[ayah] = stop
+                }
+            }
+            return TeachingTimings(starts: starts, stops: stops)
+        }
+    }
+
     // MARK: Internal
 
     let db: DatabaseConnection

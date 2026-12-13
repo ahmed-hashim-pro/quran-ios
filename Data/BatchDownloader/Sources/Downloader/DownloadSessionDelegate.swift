@@ -75,6 +75,13 @@ actor DownloadSessionDelegate: NetworkSessionDelegate {
         // remove the resume data
         try? fileManager.removeItem(at: resumePath)
 
+        // A body that ended early, or empty, never takes the file's name: it would look downloaded for good.
+        if let error = incompleteBodyError(of: downloadTask, savedAt: location) {
+            logger.error("Incomplete download \(describe(downloadTask)): \(error)")
+            incompleteBodyErrors[downloadTask.taskIdentifier] = error
+            return
+        }
+
         // create directory if needed
         let directory = destinationURL.deletingLastPathComponent()
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -108,7 +115,12 @@ actor DownloadSessionDelegate: NetworkSessionDelegate {
             return
         }
 
+        let incompleteBodyError = incompleteBodyErrors.removeValue(forKey: task.taskIdentifier)
         let validationError = validate(task: task)
+        if sessionError == nil, validationError == nil, let incompleteBodyError {
+            await dataController.downloadFailed(response, with: incompleteBodyError)
+            return
+        }
         if validationError == nil, let fileMoveError = sessionError as? DownloadedFileMoveError {
             // The transfer used up any resume data, so a retry must start over.
             try? fileManager.removeItem(at: response.request.resumePath)
@@ -142,6 +154,25 @@ actor DownloadSessionDelegate: NetworkSessionDelegate {
 
     private let dataController: DownloadBatchDataController
     private let fileManager: FileSystem
+
+    /// The tasks whose body ended early or empty, until their completion callback reports it.
+    private var incompleteBodyErrors: [Int: Error] = [:]
+
+    private func incompleteBodyError(of task: NetworkSessionTask, savedAt file: URL) -> Error? {
+        guard let received = try? fileManager.resourceValues(at: file, forKeys: [.fileSizeKey]).fileSize else {
+            return nil
+        }
+        if received <= 0 {
+            return NetworkError.connectionLost
+        }
+        // A resumed download answers with only the rest of the body, so only a plain 200 says the whole length.
+        if let response = task.response as? HTTPURLResponse, response.statusCode == 200,
+           response.expectedContentLength > 0, Int64(received) < response.expectedContentLength
+        {
+            return NetworkError.connectionLost
+        }
+        return nil
+    }
 
     private func wrap(error theError: Error, request: DownloadRequest) -> Error {
         let resumePath = request.resumePath
