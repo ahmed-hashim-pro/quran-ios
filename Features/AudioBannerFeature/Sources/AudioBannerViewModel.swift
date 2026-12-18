@@ -34,7 +34,7 @@ public protocol AudioBannerListener: AnyObject {
     func highlightReadingAyah(_ ayah: AyahNumber?)
 }
 
-private enum PlaybackState {
+enum PlaybackState {
     case playing
     case paused
     case stopped
@@ -248,6 +248,10 @@ public final class AudioBannerViewModel: ObservableObject {
         case .stopped, .downloading:
             break
         }
+    }
+
+    public var hostAudioPublisher: AnyPublisher<AudioBannerHostAudio, Never> {
+        $playingState.map(\.hostAudio).removeDuplicates().eraseToAnyPublisher()
     }
 
     public var isRecitingPublisher: AnyPublisher<Bool, Never> {

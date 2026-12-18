@@ -58,6 +58,7 @@ extension QuranInteractor {
     func readerAppearanceChanged(_ appeared: Bool) {
         let before = isReaderOnScreen
         readerAppeared = appeared
+        hostLink?.changed()
         notifyOnScreenChanged(from: before)
     }
 

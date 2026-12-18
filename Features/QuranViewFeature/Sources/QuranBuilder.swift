@@ -62,7 +62,7 @@ public struct QuranBuilder {
     /// `shareCard` is, the More menu a print choice only when `choosePrint` is, the reader's settings Advanced
     /// Options only when `openAdvancedOptions` is, and the More menu Help only when `openHelp` is. Voice follow's
     /// ways in show only when `voiceFollow` is given, and Memorise runs over the reader only when `memorise` is, and Learn with the teacher
-    /// has its ways in only when `teach` is.
+    /// has its ways in only when `teach` is. A host that draws the reader's bars itself gives `hostChrome`.
     public init(
         container: AppDependencies,
         tagAyah: QuranAyahTagger? = nil,
@@ -72,7 +72,8 @@ public struct QuranBuilder {
         openHelp: QuranAdvancedOptionsOpener? = nil,
         voiceFollow: QuranVoiceFollow? = nil,
         memorise: QuranMemorise? = nil,
-        teach: QuranTeach? = nil
+        teach: QuranTeach? = nil,
+        hostChrome: QuranHostChrome? = nil
     ) {
         self.container = container
         self.tagAyah = tagAyah
@@ -83,9 +84,17 @@ public struct QuranBuilder {
         self.voiceFollow = voiceFollow
         self.memorise = memorise
         self.teach = teach
+        self.hostChrome = hostChrome
     }
 
     // MARK: Public
+
+    /// This builder, for a reader whose bars `hostChrome`'s host draws.
+    public func hosting(_ hostChrome: QuranHostChrome) -> QuranBuilder {
+        var builder = self
+        builder.hostChrome = hostChrome
+        return builder
+    }
 
     public func build(input: QuranInput) -> UIViewController {
         let overlayService = VerseOverlayService()
@@ -153,6 +162,7 @@ public struct QuranBuilder {
         interactorDeps.voiceFollow = voiceFollow
         interactorDeps.memorise = memorise
         interactorDeps.teach = teach
+        interactorDeps.hostChrome = hostChrome
         interactorDeps.audioDownloadsBuilder = AudioDownloadsBuilder(container: container)
         interactorDeps.searchBuilder = SearchBuilder(container: container)
         interactorDeps.localTranslationsRetriever = LocalTranslationsRetriever(databasesURL: container.databasesURL)
@@ -172,4 +182,5 @@ public struct QuranBuilder {
     let voiceFollow: QuranVoiceFollow?
     let memorise: QuranMemorise?
     let teach: QuranTeach?
+    private(set) var hostChrome: QuranHostChrome?
 }

@@ -48,6 +48,11 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
 
     var contentView: UIView?
 
+    /// A host that draws the reader's bars itself, as My Stream's Mac window does, leaves the navigation bar hidden.
+    var hidesOwnBars = false {
+        didSet { if hidesOwnBars { setBarsHidden(audioBarHidden) } }
+    }
+
     let navigationBar = UINavigationBar()
     let navigationItem = UINavigationItem()
 
@@ -70,10 +75,6 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         super.layoutSubviews()
         configureNavigationBarScrollEdgeEffectIfNeeded()
         configureAudioBarScrollEdgeEffectIfNeeded()
-    }
-
-    func position(for bar: UIBarPositioning) -> UIBarPosition {
-        .topAttached
     }
 
     func addWordPointerView(_ wordPointerView: UIView) {
@@ -105,6 +106,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     /// bar, and moves it with the bars.
     func addReadingModeBarView(_ barView: UIView) {
         readingModeBarView = barView
+        barView.accessibilityIdentifier = "reader.readingModeBar"
         addAutoLayoutSubview(barView)
         barView.vc.horizontalEdges()
         pinReadingModeBar()
@@ -178,9 +180,9 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
     }
 
     func setBarsHidden(_ hidden: Bool, animated: Bool = false, completion: (() -> Void)? = nil) {
-        let navigationBarStateChanged = navigationBarHidden != hidden
+        let navigationBarStateChanged = navigationBarHidden != (hidden || hidesOwnBars)
         let audioBarStateChanged = audioBarHidden != hidden
-        navigationBarHidden = hidden
+        navigationBarHidden = hidden || hidesOwnBars
         audioBarHidden = hidden
         configureNavigationBarScrollEdgeEffectIfNeeded()
         configureAudioBarScrollEdgeEffectIfNeeded()
@@ -190,7 +192,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         let animationID = barsVisibilityAnimationID
         let animateNavigationBar = prepareBarForVisibilityTransition(
             navigationBar,
-            hidden: hidden,
+            hidden: navigationBarHidden,
             animated: animated,
             stateChanged: navigationBarStateChanged
         )
@@ -204,7 +206,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
             translationStripView,
             hidden: translationStripHidden,
             animated: animated,
-            stateChanged: translationStripShown && navigationBarStateChanged
+            stateChanged: translationStripShown && (hidesOwnBars ? audioBarStateChanged : navigationBarStateChanged)
         )
         let animateReadingModeBar = prepareBarForVisibilityTransition(
             readingModeBarView,
@@ -257,7 +259,7 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
         translationStripView = stripView
         addAutoLayoutSubview(stripView)
         stripView.vc.horizontalEdges()
-        stripView.topAnchor.constraint(equalTo: navigationBar.bottomAnchor).isActive = true
+        stripView.topAnchor.constraint(equalTo: hidesOwnBars ? safeAreaLayoutGuide.topAnchor : navigationBar.bottomAnchor).isActive = true
         updateTranslationStripVisibility()
     }
 
@@ -431,12 +433,12 @@ class QuranView: UIView, UIGestureRecognizerDelegate, UINavigationBarDelegate {
             barsTop: readingModeBarView ?? audioView,
             barsShown: !audioBarHidden,
             voiceFollow: voiceFollowView,
-            navigationBar: navigationBar
+            navigationBar: hidesOwnBars ? nil : navigationBar
         )
     }
 
     private var translationStripHidden: Bool {
-        !translationStripShown || navigationBarHidden
+        !translationStripShown || (hidesOwnBars ? audioBarHidden : navigationBarHidden)
     }
 
     private func updateTranslationStripVisibility() {

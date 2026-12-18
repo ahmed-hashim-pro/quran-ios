@@ -66,7 +66,7 @@ protocol QuranPresentable: UIViewController {
 
     func shareText(_ lines: [String], in sourceView: UIView, at point: CGPoint, completion: @escaping () -> Void)
 
-    func presentMoreMenu(_ viewController: UIViewController)
+    func presentMoreMenu(_ viewController: UIViewController, at anchor: CGRect?)
     func presentAyahMenu(_ viewController: UIViewController, in sourceView: UIView, at point: CGPoint)
     #if QURAN_SYNC
     func presentReadingBookmarkMenu(_ viewController: UIViewController)
@@ -132,6 +132,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         var voiceFollow: QuranVoiceFollow?
         var memorise: QuranMemorise?
         var teach: QuranTeach?
+        var hostChrome: QuranHostChrome?
         var audioDownloadsBuilder: AudioDownloadsBuilder?
         var searchBuilder: SearchBuilder?
         var localTranslationsRetriever: LocalTranslationsRetriever?
@@ -237,7 +238,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
 
     // MARK: - More Menu
 
-    func onMoreBarButtonTapped() {
+    func onMoreBarButtonTapped(anchor: CGRect? = nil) {
         logger.info("Quran: more bar button tapped")
         var state = MoreMenuControlsState()
         state.wordPointer = readingPreferences.reading.supportsWordPositions ? .conditional : .alwaysOff
@@ -260,10 +261,11 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         state.help = deps.openHelp == nil ? .alwaysOff : .alwaysOn
         let model = MoreMenuModel(isWordPointerActive: isWordPointerActive, isFocusModeActive: isFocusModeOn, state: state)
         let viewController = deps.moreMenuBuilder.build(withListener: self, model: model)
-        presenter?.presentMoreMenu(viewController)
+        presenter?.presentMoreMenu(viewController, at: anchor)
     }
 
     func onQuranModeUpdated() {
+        hostLink?.changed()
         if quranMode == .translation {
             autoTurn?.stopQuietly()
             deps.voiceFollow?.readerLeaving()
@@ -346,6 +348,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     func onFocusModeUpdated(to isFocusModeActive: Bool) {
         logger.info("Quran: focus mode \(isFocusModeActive)")
         isFocusModeOn = isFocusModeActive
+        hostLink?.changed()
         presenter?.dismissPresentedViewController { [weak self] in
             self?.presenter?.setFocusMode(isFocusModeActive)
         }
@@ -818,6 +821,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     var memoriseReader: QuranMemoriseReader?
     private var hasMemorise = false
     var teachReader: QuranTeachReader?
+    var hostLink: QuranHostReader?
     var hasTeach = false
     var teachTeacherName: String?
     var readerAppeared = false
@@ -867,6 +871,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             deps.voiceFollow?.pagesShown(pages)
         }
         presenter?.setVisiblePages(pages)
+        hostLink?.changed()
         showPageBookmarkIfNeeded(for: pages)
         if let marker = markerPopup.marker(forVisiblePages: pages), contentStatePreferences.displayMarkerPopup {
             presenter?.showMarkerPopup(marker)
@@ -874,11 +879,13 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
 
     private func loadContent() {
+        attachHostChromeIfNeeded()
         let (viewController, viewModel) = deps.audioBannerBuilder.build(
             withListener: self,
             bottomBarsHeight: presenterBottomBarsHeight
         )
         audioBanner = viewModel
+        bindHostAudio(to: viewModel)
         applyTeachHooks(to: viewModel)
         presenter?.presentAudioBanner(viewController)
         recitationCancellable = viewModel.isRecitingPublisher
@@ -915,7 +922,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
 
     private func presentReadingModeBarIfNeeded() {
-        guard !hasReadingModeBar else {
+        guard !hasReadingModeBar, !isHostChromeOn else {
             return
         }
         hasReadingModeBar = true
@@ -980,7 +987,10 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             resume: { [weak self] in self?.audioBanner?.resumeRecitation() },
             stop: { [weak self] in self?.audioBanner?.stopHostPlayback() },
             setBar: { [weak self] in self?.presenter?.presentMemoriseBar($0) },
-            end: { [weak self] in self?.memoriseReader = nil },
+            end: { [weak self] in
+                self?.memoriseReader = nil
+                self?.hostLink?.changed()
+            },
             close: { [weak self] in self?.presenter?.closeReader() }
         )
         memoriseReader = reader
@@ -1129,13 +1139,14 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
 
     #if !QURAN_SYNC
-    private func bookmarked(_ pages: [Page]) -> Bool {
+    func bookmarked(_ pages: [Page]) -> Bool {
         let visibleBookmarks = pageBookmarks.filter { pages.contains($0.page) }
         return !visibleBookmarks.isEmpty
     }
     #endif
 
     private func showPageBookmarkIfNeeded(for pages: [Page]) {
+        hostLink?.changed()
         #if QURAN_SYNC
         let placements = pages.map(PlacedReadingBookmark.Placement.page)
         let bookmark = deps.annotationsObserver.latestReadingBookmark(at: placements)

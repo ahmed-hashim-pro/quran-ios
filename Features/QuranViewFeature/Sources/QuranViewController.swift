@@ -89,7 +89,9 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     }
 
     override func loadView() {
-        view = QuranView()
+        let quranView = QuranView()
+        quranView.hidesOwnBars = interactor.isHostChromeOn
+        view = quranView
     }
 
     override func viewDidLoad() {
@@ -129,6 +131,11 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
                 setRightBarItems(bookmark: barBookmarkButton, animated: false)
             }
         }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        interactor.hostTraitsChanged()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -297,8 +304,20 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         removeChild(viewController)
     }
 
-    func presentMoreMenu(_ viewController: UIViewController) {
-        presentPopover(viewController, pointingTo: moreNavigationButton)
+    /// A host that drew the More button gives where it is, and the menu opens there, kept inside the view.
+    func presentMoreMenu(_ viewController: UIViewController, at anchor: CGRect?) {
+        guard let anchor else {
+            presentPopover(viewController, pointingTo: moreNavigationButton)
+            return
+        }
+        let rect = QuranView.popoverRect(for: view.convert(anchor, from: nil), in: view.bounds)
+        popoverPresenter.present(
+            presenting: self,
+            presented: viewController,
+            pointingTo: view,
+            at: rect,
+            permittedArrowDirections: []
+        )
     }
 
     func presentTranslationsSelection(_ viewController: UIViewController) {
@@ -630,10 +649,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
 
     @objc
     private func backTapped() {
-        if interactor.teachUsesBack() || interactor.autoTurnUsesBack() || interactor.voiceFollowUsesBack() {
-            return
-        }
-        navigationController?.popViewController(animated: true)
+        interactor.onBackTapped()
     }
 
     private func updateContentStatus(_ newStatus: ContentStatusView.State?) {
@@ -657,6 +673,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         stopBarHiddenTimer()
 
         quranView?.setBarsHidden(hidden, animated: true)
+        interactor.barsVisibilityChanged(!hidden)
 
         NoorAnimation.animate {
             self.statusBarHidden = hidden
