@@ -14,6 +14,7 @@ struct QuranHostLinkHost {
     var isAutoTurnActive: () -> Bool = { false }
     var isVoiceFollowActive: () -> Bool = { false }
     var isCovered: () -> Bool = { false }
+    var hasNoPages: () -> Bool = { false }
     var back: () -> Void = {}
     var goToPage: (Int) -> Void = { _ in }
     var showBars: () -> Void = {}
@@ -114,6 +115,7 @@ public final class QuranHostReader {
     private var busy: QuranHostBusy {
         if host.isAutoTurnActive() { return .autoTurn }
         if host.isVoiceFollowActive() { return .voiceFollow }
+        if host.hasNoPages() { return .noPages }
         return host.isCovered() ? .covered : .none
     }
 

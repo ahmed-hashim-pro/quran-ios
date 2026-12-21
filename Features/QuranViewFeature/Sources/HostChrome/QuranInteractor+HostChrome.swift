@@ -58,7 +58,8 @@ extension QuranInteractor {
         var host = QuranHostLinkHost(state: { [weak self] in self?.hostState() })
         host.isAutoTurnActive = { [weak self] in self?.autoTurn?.isActive ?? false }
         host.isVoiceFollowActive = { [weak self] in self?.isVoiceFollowActive ?? false }
-        host.isCovered = { [weak self] in !(self?.readerAppeared ?? false) }
+        host.isCovered = { [weak self] in !(self?.readerAppeared ?? false) || self?.presenter?.presentedViewController != nil }
+        host.hasNoPages = { [weak self] in self?.contentStatus != nil }
         host.back = { [weak self] in self?.onBackTapped() }
         host.goToPage = { [weak self] number in
             guard let self, let page = Page(quran: deps.quran, pageNumber: number) else { return }

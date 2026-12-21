@@ -451,6 +451,26 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
         present(viewController, animated: true)
     }
 
+    override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
+        super.present(viewControllerToPresent, animated: flag, completion: completion)
+        watchPresentationForHost()
+    }
+
+    /// A host drawing the bars is told when something is over the reader and when it is gone; UIKit says nothing of a
+    /// popover or sheet the user closes by a click outside.
+    private func watchPresentationForHost() {
+        guard interactor.isHostChromeOn else { return }
+        interactor.hostTraitsChanged()
+        presentationWatch?.invalidate()
+        presentationWatch = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else { return timer.invalidate() }
+                self.interactor.hostTraitsChanged()
+                if self.presentedViewController == nil { timer.invalidate() }
+            }
+        }
+    }
+
     override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
         if let presentedViewController {
             presentationsMonitor.dismiss(presentedViewController)
@@ -543,6 +563,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     private var cancellables: Set<AnyCancellable> = []
     private lazy var popoverPresenter = PhonePopoverPresenter(delegate: self)
     private let presentationsMonitor = PresentationsMonitor()
+    private var presentationWatch: Foundation.Timer?
     private weak var ayahMenuViewController: UIViewController?
 
     // MARK: - Navigation bars

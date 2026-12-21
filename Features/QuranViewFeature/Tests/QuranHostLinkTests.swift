@@ -108,6 +108,19 @@ final class QuranHostLinkTests: XCTestCase {
         XCTAssertEqual(fake.calls, ["goToPage 11", "goToPage 12", "goToPage 9"])
     }
 
+    func test_whileThePagesAreNotThereOnlyBackRuns() {
+        let fake = FakeReader()
+        fake.noPages = true
+        let sut = fake.makeLink()
+        XCTAssertEqual(sut.state?.busy, .noPages)
+
+        sut.send(.turn(1))
+        sut.send(.toggleBookmark)
+        sut.send(.back)
+
+        XCTAssertEqual(fake.calls, ["back"])
+    }
+
     func test_setTranslationTogglesOnlyWhenItDiffers() {
         let fake = FakeReader()
         let sut = fake.makeLink()
@@ -231,6 +244,7 @@ private final class FakeReader {
     var autoTurn = false
     var voiceFollow = false
     var covered = false
+    var noPages = false
     var gone = false
     var themeFromService = false
     private(set) var calls: [String] = []
@@ -248,6 +262,7 @@ private final class FakeReader {
         host.isAutoTurnActive = { [self] in active?() ?? autoTurn }
         host.isVoiceFollowActive = { [self] in voiceFollow }
         host.isCovered = { [self] in covered }
+        host.hasNoPages = { [self] in noPages }
         host.back = { [self] in calls.append("back") }
         host.goToPage = { [self] in calls.append("goToPage \($0)") }
         host.showBars = { [self] in calls.append("showBars") }

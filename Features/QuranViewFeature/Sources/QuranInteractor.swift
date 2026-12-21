@@ -184,6 +184,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     var visiblePages: [Page] { contentViewModel?.visiblePages ?? [] }
 
     func start() {
+        attachHostChromeIfNeeded()
         #if QURAN_SYNC
         deps.annotationsObserver.$readingBookmarks
             .receive(on: DispatchQueue.main) // sink after the bookmark property is updated
@@ -217,6 +218,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
                     self?.contentStatus = .error(error, retry: { [weak self] in
                         guard let self else { return }
                         contentStatus = .downloading(progress: 0)
+                        hostLink?.changed()
                         Task {
                             await self.deps.resources.retry()
                         }
@@ -225,6 +227,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
                     self?.contentStatus = nil
                     self?.loadContent()
                 }
+                self?.hostLink?.changed()
             }
             .store(in: &cancellables)
     }
@@ -879,7 +882,6 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
 
     private func loadContent() {
-        attachHostChromeIfNeeded()
         let (viewController, viewModel) = deps.audioBannerBuilder.build(
             withListener: self,
             bottomBarsHeight: presenterBottomBarsHeight

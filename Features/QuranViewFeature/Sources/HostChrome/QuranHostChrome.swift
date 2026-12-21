@@ -41,6 +41,8 @@ public enum QuranHostBusy: String, Equatable, Sendable {
     case autoTurn
     case voiceFollow
     case covered
+    /// The pages are downloading or failed to; only Back works.
+    case noPages
 }
 
 public enum QuranHostFeature: String, Hashable, Sendable {
