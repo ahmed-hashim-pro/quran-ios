@@ -75,6 +75,9 @@ extension QuranInteractor {
         host.toggleVoiceFollow = { [weak self] in self?.deps.voiceFollow?.micTapped() }
         host.setTheme = { mode in ReadingMode(mode).apply(to: ThemeService.shared) }
         host.menu = { [weak self] item, anchor in self?.runMenuItem(item, anchor: anchor) }
+        host.clearSelection = { [weak self] in self?.contentViewModel?.selectForHost(nil) }
+        host.runAyah = { [weak self] action, anchor in self?.runAyah(action, anchor: anchor) }
+        host.loadAyahText = { [weak self] verse in await self?.loadAyahText(verse) }
         return host
     }
 
@@ -122,6 +125,7 @@ extension QuranInteractor {
         state.theme = QuranHostTheme(ReadingMode(themeStyle: ThemeService.shared.themeStyle, isDark: isDark))
         state.audio = hostLink?.audio ?? .stopped
         state.available = availableFeatures()
+        state.selection = hostSelection()
         return state
     }
 

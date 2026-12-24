@@ -40,6 +40,9 @@ public struct VerseOverlays: Equatable {
     public var recitedWord: Word?
     /// And checking a recitation, its marks and the words hidden ahead.
     public var voiceCheck: VoiceCheckOverlay?
+
+    /// My Stream's Mac reader: the ayah the host has selected, drawn as a selection. It never scrolls.
+    public var hostSelection: AyahNumber? = nil
 }
 
 extension VerseOverlays {
@@ -57,6 +60,7 @@ extension VerseOverlays {
         overlays.recitingVerse = recitingVerse.flatMap { $0.page == page ? $0 : nil }
         overlays.recitedWord = recitedWord.flatMap { $0.verse.page == page ? $0 : nil }
         overlays.voiceCheck = voiceCheck?.restricted(to: page)
+        overlays.hostSelection = hostSelection.flatMap { $0.page == page ? $0 : nil }
         #if QURAN_SYNC
         overlays.collectionVerses = collectionVerses.filter { $0.page == page }
         overlays.readingBookmarks = readingBookmarks.filter { bookmark in

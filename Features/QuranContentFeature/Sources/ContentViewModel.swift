@@ -51,7 +51,7 @@ public final class ContentViewModel: ObservableObject {
         let translationDataSourceBuilder: ContentTranslationBuilder
     }
 
-    private struct ContentLayout: Equatable {
+    struct ContentLayout: Equatable {
         let quranMode: QuranMode
         let pagingStrategy: PagingStrategy
     }
@@ -120,6 +120,9 @@ public final class ContentViewModel: ObservableObject {
 
     // MARK: Public
 
+    /// My Stream's Mac reader selects ayahs; off everywhere else.
+    public var selectsForHost = false
+
     @Published public var visiblePages: [Page] {
         didSet {
             visiblePagesUpdated()
@@ -134,6 +137,7 @@ public final class ContentViewModel: ObservableObject {
     public func navigate(to ayah: AyahNumber) {
         // The page first: the highlighter forgets a verse that is not on the visible pages.
         visiblePages = [ayah.page]
+        selectForHost(ayah)
         navigationHighlighter.navigate(to: ayah)
     }
 
@@ -211,6 +215,9 @@ public final class ContentViewModel: ObservableObject {
 
     @PublishedBinding var overlays: VerseOverlays
 
+    /// The layout pages last appeared in; nil until they first appear.
+    private(set) var contentLayout: ContentLayout?
+
     var pagingStrategy: PagingStrategy {
         twoPagesEnabled ? .doublePage : .singlePage
     }
@@ -222,6 +229,7 @@ public final class ContentViewModel: ObservableObject {
 
     func onViewLongPressStarted(at point: CGPoint, sourceView: UIView, verse: AyahNumber) {
         navigationHighlighter.hide()
+        selectForHost(verse)
         longPressData = LongPressData(
             sourceView: sourceView,
             startPosition: point,
@@ -301,8 +309,6 @@ public final class ContentViewModel: ObservableObject {
 
     private let input: QuranInput
     private let navigationHighlighter: NavigationHighlighter
-    /// The layout pages last appeared in; nil until they first appear.
-    private var contentLayout: ContentLayout?
 
     private var longPressData: LongPressData? {
         didSet {
@@ -330,6 +336,7 @@ public final class ContentViewModel: ObservableObject {
     private func visiblePagesUpdated() {
         // Forget the navigation when the reader leaves its page.
         navigationHighlighter.visiblePagesChanged(to: visiblePages)
+        hostSelectionPagesChanged()
 
         let pages = visiblePages
         let isTranslationView = deps.quranContentStatePreferences.quranMode == .translation

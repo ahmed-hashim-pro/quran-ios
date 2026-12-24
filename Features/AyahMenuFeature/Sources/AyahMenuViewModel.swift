@@ -81,6 +81,7 @@ final class AyahMenuViewModel {
         var canRecite = false
         var canLearn = false
         var shareLink: AyahShareLink?
+        var pasteboard = UIPasteboard.general
         let quranContentStatePreferences = QuranContentStatePreferences.shared
     }
 
@@ -290,7 +291,7 @@ final class AyahMenuViewModel {
         do {
             let lines = try await retrieveSelectedAyahText()
             listener?.dismissAyahMenu()
-            UIPasteboard.general.string = lines.joined(separator: "\n")
+            deps.pasteboard.string = lines.joined(separator: "\n")
         } catch {
             if error.isCancelled {
                 return

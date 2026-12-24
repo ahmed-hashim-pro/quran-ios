@@ -6,6 +6,7 @@
 //
 
 import QuranKit
+import QuranText
 import TranslationService
 import TranslationServiceFake
 import VerseTextPersistence
@@ -136,6 +137,67 @@ final class ShareableVerseTextRetrieverTests: XCTestCase {
                                                    "See ayah 38.",
                                                    "",
                                                    "Al-Baqarah, Ayah 51"])
+    }
+
+    func testStudyTextHasTheShareArabicAndEveryChosenTranslation() async throws {
+        let verse = quran.suras[1].verses[49]
+        statePreferences.quranMode = .translation
+        let shareLines = try await shareableTextRetriever.textForVerses([verse])
+        let card = try await shareableTextRetriever.cardForVerses([verse])
+
+        for mode in [QuranMode.arabic, .translation] {
+            statePreferences.quranMode = mode
+
+            let study = try await shareableTextRetriever.studyText(for: verse)
+
+            XCTAssertEqual(study.verse, verse)
+            XCTAssertFalse(study.arabic.isEmpty)
+            XCTAssertEqual(study.arabic, card.arabic)
+            XCTAssertEqual(study.translations.map(\.name), ["Khan & Hilai", "Sahih International"])
+            // Share's lines: Arabic, "", heading, text, "", heading, text, "", reference.
+            XCTAssertEqual(study.translations.map(\.text), [shareLines[3], shareLines[6]])
+        }
+    }
+
+    func testStudyTextWithNoTranslation() async throws {
+        try await localTranslationsFake.setTranslations([])
+
+        let study = try await shareableTextRetriever.studyText(for: quran.suras[0].verses[2])
+
+        XCTAssertFalse(study.arabic.isEmpty)
+        XCTAssertEqual(study.translations, [])
+    }
+
+    func testStudyTextLeavesOutATranslationThatIsNotDownloaded() async throws {
+        try await localTranslationsFake.setTranslations([])
+        try await localTranslationsFake.insertTranslation(TestData.khanTranslation, installedVersion: nil, downloaded: false)
+        SelectedTranslationsPreferences.shared.selectedTranslationIds = [TestData.khanTranslation.id]
+
+        let study = try await shareableTextRetriever.studyText(for: quran.suras[0].verses[2])
+
+        XCTAssertEqual(study.translations, [])
+    }
+
+    func testStudyTextMarksRightToLeftLanguages() async throws {
+        let khan = TestData.khanTranslation
+        let urdu = Translation(
+            id: 3,
+            displayName: "Urdu",
+            translator: nil,
+            translatorForeign: nil,
+            fileURL: khan.fileURL,
+            fileName: khan.fileName,
+            languageCode: "ur",
+            version: khan.version,
+            installedVersion: khan.installedVersion
+        )
+        try await localTranslationsFake.setTranslations([urdu, TestData.sahihTranslation])
+
+        let study = try await shareableTextRetriever.studyText(for: quran.suras[0].verses[2])
+
+        XCTAssertEqual(study.translations.map(\.languageCode), ["ur", ""])
+        XCTAssertEqual(study.translations.map(\.isRightToLeft), [true, false])
+        XCTAssertEqual(study.translations.first?.text, TestData.translationTextAt(khan, quran.suras[0].verses[2]))
     }
 
     // MARK: Private

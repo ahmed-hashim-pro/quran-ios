@@ -86,6 +86,18 @@ public struct AyahMenuBuilder {
     // MARK: Public
 
     public func build(withListener listener: AyahMenuListener, input: AyahMenuInput) -> UIViewController {
+        AyahMenuViewController(viewModel: viewModel(listener: listener, input: input))
+    }
+
+    public func actions(withListener listener: AyahMenuListener, input: AyahMenuInput) -> AyahMenuActions {
+        AyahMenuActions(viewModel: viewModel(listener: listener, input: input))
+    }
+
+    // MARK: Private
+
+    private let container: AppDependencies
+
+    private func viewModel(listener: AyahMenuListener, input: AyahMenuInput) -> AyahMenuViewModel {
         let textRetriever = ShareableVerseTextRetriever(
             databasesURL: container.databasesURL,
             quranFileURL: container.quranUthmaniV2Database
@@ -125,10 +137,6 @@ public struct AyahMenuBuilder {
         #endif
         let viewModel = AyahMenuViewModel(deps: deps)
         viewModel.listener = listener
-        return AyahMenuViewController(viewModel: viewModel)
+        return viewModel
     }
-
-    // MARK: Private
-
-    private let container: AppDependencies
 }

@@ -5,6 +5,8 @@
 
 import CoreGraphics
 import Foundation
+import QuranKit
+import QuranTextKit
 
 /// Lets a host that draws the reader's bars itself, as My Stream's Mac window does, read the reader's state and run
 /// the same functions the reader's own buttons run. The reader then shows neither its navigation bar nor its reading
@@ -70,6 +72,74 @@ public enum QuranHostMenuItem: String, CaseIterable, Sendable {
     case more
 }
 
+public enum QuranHostAyahAction: String, CaseIterable, Sendable {
+    case play
+    case tag
+    case copy
+    case shareText
+    case shareImage
+    case translation
+    case menu
+}
+
+/// The ayah the host has selected on the page.
+public struct QuranHostSelection: Equatable, Sendable {
+    // MARK: Lifecycle
+
+    init(verse: AyahNumber, actions: Set<QuranHostAyahAction>, translationIds: [Int]) {
+        self.verse = verse
+        self.actions = actions
+        self.translationIds = translationIds
+    }
+
+    // MARK: Public
+
+    public let actions: Set<QuranHostAyahAction>
+    public let translationIds: [Int]
+
+    public var sura: Int { verse.sura.suraNumber }
+    public var ayah: Int { verse.ayah }
+    public var page: Int { verse.page.pageNumber }
+
+    // MARK: Internal
+
+    let verse: AyahNumber
+}
+
+public struct QuranHostAyahText: Equatable, Sendable {
+    public let sura: Int
+    public let ayah: Int
+    /// Nil on a print whose text the ayah menu does not share.
+    public let arabic: String?
+    public let translations: [QuranHostAyahTranslation]
+}
+
+public struct QuranHostAyahTranslation: Equatable, Sendable {
+    public let name: String
+    public let languageCode: String
+    public let text: String
+    public let rightToLeft: Bool
+}
+
+extension QuranHostAyahText {
+    /// `study` is nil when it failed to load: the ayah still gets a text, an empty one, so the host stops waiting.
+    static func make(for ayah: AyahNumber, study: ShareableVerseStudy?, showsArabic: Bool) -> QuranHostAyahText {
+        QuranHostAyahText(
+            sura: ayah.sura.suraNumber,
+            ayah: ayah.ayah,
+            arabic: showsArabic ? study?.arabic : nil,
+            translations: (study?.translations ?? []).map { translation in
+                QuranHostAyahTranslation(
+                    name: translation.name,
+                    languageCode: translation.languageCode,
+                    text: translation.text,
+                    rightToLeft: translation.isRightToLeft
+                )
+            }
+        )
+    }
+}
+
 public struct QuranHostState: Equatable, Sendable {
     public var page = 1
     public var pages: [Int] = []
@@ -87,6 +157,7 @@ public struct QuranHostState: Equatable, Sendable {
     public var audio = QuranHostAudio.stopped
     public var busy = QuranHostBusy.none
     public var available: Set<QuranHostFeature> = []
+    public var selection: QuranHostSelection?
 }
 
 public enum QuranHostCommand: Equatable, Sendable {
@@ -102,6 +173,9 @@ public enum QuranHostCommand: Equatable, Sendable {
     case setTheme(QuranHostTheme)
     case setTranslation(Bool)
     case toggleVoiceFollow
+    case clearSelection
+    /// `anchor`: as for `menu`; where the control is, for what opens beside it.
+    case ayah(QuranHostAyahAction, anchor: CGRect?)
     /// `anchor`: where the control is, in window coordinates; only More uses it.
     case menu(QuranHostMenuItem, anchor: CGRect?)
 }

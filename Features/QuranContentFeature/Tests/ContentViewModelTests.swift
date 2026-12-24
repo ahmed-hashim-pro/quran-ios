@@ -209,6 +209,123 @@ final class ContentViewModelTests: XCTestCase {
         XCTAssertNil(service.overlays.navigationTarget)
     }
 
+    func testHostSelectionIsOffWithoutTheHost() {
+        let sut = makeSUT()
+
+        sut.selectForHost(verse(5))
+        sut.navigate(to: verse(3))
+        sut.onViewLongPressStarted(at: .zero, sourceView: UIView(), verse: verse(2))
+
+        XCTAssertNil(sut.hostSelection)
+        XCTAssertNil(service.overlays.hostSelection)
+    }
+
+    func testNavigatingToAnAyahSelectsItUnderTheHost() {
+        let ayah = Quran.hafsMadani1405.suras[18].verses[9]
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.selectForHost(verse(1))
+
+        sut.navigate(to: ayah)
+
+        XCTAssertEqual(sut.hostSelection, ayah)
+        XCTAssertEqual(service.overlays.hostSelection, ayah)
+
+        sut.navigate(to: Quran.hafsMadani1405.pages[297])
+
+        XCTAssertNil(sut.hostSelection, "turning to a page selects nothing")
+    }
+
+    func testTurningAwayForgetsTheSelection() {
+        let pages = Quran.hafsMadani1405.pages
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+        sut.visiblePages = [pages[3]]
+        sut.selectForHost(pages[3].firstVerse)
+
+        sut.visiblePages = [pages[4]]
+
+        XCTAssertNil(sut.hostSelection)
+
+        // Page 3 shares page 4's spread, which counts only when two pages are shown.
+        sut.visiblePages = [pages[3]]
+        sut.selectForHost(pages[3].firstVerse)
+        sut.visiblePages = [pages[2]]
+
+        XCTAssertNil(sut.hostSelection)
+    }
+
+    func testTheSelectionStaysWhileItsSpreadIsShown() {
+        let pages = Quran.hafsMadani1405.pages
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.onPageContentAppear(pagingStrategy: .doublePage)
+        sut.visiblePages = [pages[2], pages[3]]
+        sut.selectForHost(pages[3].firstVerse)
+
+        sut.visiblePages = [pages[2]]
+
+        XCTAssertEqual(sut.hostSelection, pages[3].firstVerse)
+
+        sut.visiblePages = [pages[4]]
+
+        XCTAssertNil(sut.hostSelection)
+    }
+
+    func testTheSelectionStaysWhileItsSpreadIsShownInTranslation() {
+        QuranContentStatePreferences.shared.quranMode = .translation
+        let pages = Quran.hafsMadani1405.pages
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.onPageContentAppear(pagingStrategy: .doublePage)
+        sut.visiblePages = [pages[2], pages[3]]
+        sut.selectForHost(pages[3].firstVerse)
+
+        sut.visiblePages = [pages[2]]
+
+        XCTAssertEqual(sut.hostSelection, pages[3].firstVerse)
+
+        sut.visiblePages = [pages[4]]
+
+        XCTAssertNil(sut.hostSelection)
+    }
+
+    func testHoldingAnAyahMovesTheSelection() {
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.selectForHost(verse(2))
+
+        sut.onViewLongPressStarted(at: .zero, sourceView: UIView(), verse: verse(5))
+
+        XCTAssertEqual(sut.hostSelection, verse(5))
+        XCTAssertEqual(service.overlays.selectedVerses, [verse(5)])
+    }
+
+    func testRemovingTheMenuHighlightKeepsTheSelection() {
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        sut.onViewLongPressStarted(at: .zero, sourceView: UIView(), verse: verse(5))
+
+        sut.removeAyahMenuHighlight()
+
+        XCTAssertEqual(service.overlays.selectedVerses, [])
+        XCTAssertEqual(sut.hostSelection, verse(5))
+    }
+
+    func testSelectingDoesNotTurnThePage() {
+        let elsewhere = Quran.hafsMadani1405.pages[4].firstVerse
+        let sut = makeSUT()
+        sut.selectsForHost = true
+        let shown = sut.visiblePages
+
+        sut.selectForHost(elsewhere)
+        scheduler.advance()
+
+        XCTAssertEqual(sut.visiblePages, shown)
+        XCTAssertEqual(sut.hostSelection, elsewhere)
+    }
+
     // MARK: Private
 
     private let service = VerseOverlayService()

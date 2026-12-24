@@ -54,6 +54,7 @@ extension VerseOverlays {
         if let navigationHighlight {
             versesByHighlights[navigationHighlight] = Self.navigationColor
         }
+        add(verses: hostSelection.map { [$0] } ?? [], color: Self.selectionColor)
         add(verses: playingVerses, color: Self.playingColor)
         add(verses: recitingVerse.map { [$0] } ?? [], color: Self.playingColor)
         add(verses: lessonPiece, color: Self.selectionColor)

@@ -35,6 +35,20 @@ public struct ShareableVerseCard: Sendable, Equatable {
     public let translation: String?
 }
 
+/// One verse for study: the share card's Arabic and each chosen, downloaded translation as Share words it.
+public struct ShareableVerseStudy: Sendable, Equatable {
+    public let verse: AyahNumber
+    public let arabic: String
+    public let translations: [ShareableVerseTranslation]
+}
+
+public struct ShareableVerseTranslation: Sendable, Equatable {
+    public let name: String
+    public let languageCode: String
+    public let text: String
+    public let isRightToLeft: Bool
+}
+
 public struct ShareableVerseTextRetriever {
     // MARK: Lifecycle
 
@@ -70,6 +84,25 @@ public struct ShareableVerseTextRetriever {
             ? zip(verses, texts).map { verse, text in "\(text) ﴿\(NumberFormatter.arabicNumberFormatter.format(verse.ayah))﴾" }.joined(separator: " ")
             : texts.joined(separator: " ")
         return try await ShareableVerseCard(verses: verses, arabic: arabic, reference: cardReference(verses), translation: firstTranslation(for: verses))
+    }
+
+    /// Unlike Share and the card, gives the translations whatever the reading mode.
+    public func studyText(for verse: AyahNumber) async throws -> ShareableVerseStudy {
+        let arabic = try await shareableVersePersistence.textForVerse(verse).text
+        let translations = try await selectedTranslations().filter(\.isDownloaded)
+        let texts = try await textService.textForVerses([verse], translations: translations)[verse]?.translations ?? []
+        return ShareableVerseStudy(
+            verse: verse,
+            arabic: arabic,
+            translations: zip(translations, texts).map { translation, text in
+                ShareableVerseTranslation(
+                    name: translation.translationName,
+                    languageCode: translation.languageCode,
+                    text: stringFromTranslationText(text),
+                    isRightToLeft: Locale.characterDirection(forLanguage: translation.languageCode) == .rightToLeft
+                )
+            }
+        )
     }
 
     // MARK: Private

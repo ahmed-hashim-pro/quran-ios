@@ -120,6 +120,33 @@ final class VerseOverlaysRecitationTests: XCTestCase {
         XCTAssertNil(after.firstScrollingVerse())
     }
 
+    func test_restricted_keepsTheHostSelectionOnItsPageOnly() {
+        let page = Quran.hafsMadani1405.pages[0]
+        let verse = page.verses[1]
+        var overlays = VerseOverlays()
+        overlays.hostSelection = verse
+
+        XCTAssertEqual(overlays.restricted(to: page).hostSelection, verse)
+        XCTAssertNil(overlays.restricted(to: Quran.hafsMadani1405.pages[1]).hostSelection)
+    }
+
+    func test_hostSelection_neverAsksToScroll() {
+        let verses = Quran.hafsMadani1405.pages[3].verses
+        var before = VerseOverlays()
+        before.playingVerses = [verses[1]]
+        before.selectedVerses = [verses[2]]
+        var after = before
+        after.hostSelection = verses[0]
+
+        XCTAssertNotEqual(after, before)
+        XCTAssertFalse(after.needsScrolling(comparingTo: before))
+        XCTAssertNil(after.verseToScrollTo(comparingTo: before))
+
+        var alone = VerseOverlays()
+        alone.hostSelection = verses[0]
+        XCTAssertNil(alone.firstScrollingVerse())
+    }
+
     func test_voiceCheck_keepsThePagesMarksAndHidesWhatComesAfterItsFirstHiddenWord() {
         let pages = Quran.hafsMadani1405.pages
         let here = pages[1].verses[1]

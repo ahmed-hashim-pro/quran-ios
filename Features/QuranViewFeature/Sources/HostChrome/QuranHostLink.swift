@@ -3,9 +3,12 @@
 //  QuranEngine
 //
 
+import AyahMenuFeature
 import Combine
 import CoreGraphics
 import NoorUI
+import QuranKit
+import QuranText
 
 /// What the reader gives its host: one closure for each thing the host can read or do.
 struct QuranHostLinkHost {
@@ -27,6 +30,9 @@ struct QuranHostLinkHost {
     var toggleVoiceFollow: () -> Void = {}
     var setTheme: (QuranHostTheme) -> Void = { _ in }
     var menu: (QuranHostMenuItem, CGRect?) -> Void = { _, _ in }
+    var clearSelection: @MainActor () -> Void = {}
+    var runAyah: @MainActor (QuranHostAyahAction, CGRect?) -> Void = { _, _ in }
+    var loadAyahText: @MainActor (AyahNumber) async -> QuranHostAyahText? = { _ in nil }
 }
 
 /// The reader a host talks to: the state it reads and the commands it sends. The reader keeps it, the host only
@@ -54,6 +60,11 @@ public final class QuranHostReader {
 
     /// Told once for each change, a turn of the main loop after it.
     public var onState: ((QuranHostState) -> Void)?
+
+    /// Told the selected ayah's text once it loads, and nil once nothing is selected.
+    public var onAyahText: ((QuranHostAyahText?) -> Void)?
+
+    public private(set) var ayahText: QuranHostAyahText?
 
     /// While the reader hides or covers its own bars only Back runs; once it is gone nothing does.
     public func send(_ command: QuranHostCommand) {
@@ -85,6 +96,8 @@ public final class QuranHostReader {
             }
         case .toggleVoiceFollow: host.toggleVoiceFollow()
         case .menu(let item, let anchor): host.menu(item, anchor)
+        case .clearSelection: host.clearSelection()
+        case .ayah(let action, let anchor): host.runAyah(action, anchor)
         }
     }
 
@@ -93,6 +106,9 @@ public final class QuranHostReader {
     var audio = QuranHostAudio.stopped
     var barsShown = true
     var audioCancellable: AnyCancellable?
+    var selectionCancellables: Set<AnyCancellable> = []
+    /// The menu's actions for the selected ayah, built once per ayah and reading mode.
+    var selectionActions: (verse: AyahNumber, mode: QuranMode, actions: AyahMenuActions)?
 
     /// Recomputes the state on the next turn of the main loop and reports it when it differs.
     func changed() {
@@ -111,6 +127,7 @@ public final class QuranHostReader {
     private var themeCancellable: AnyCancellable?
     private var lastReported: QuranHostState?
     private var isReportScheduled = false
+    private var ayahTextKey: AyahTextKey?
 
     private var busy: QuranHostBusy {
         if host.isAutoTurnActive() { return .autoTurn }
@@ -126,6 +143,32 @@ public final class QuranHostReader {
         }
         lastReported = state
         onState?(state)
+        // Not only as one starts: a hold can select while it already runs.
+        if state.selection != nil, state.busy == .autoTurn || state.busy == .voiceFollow {
+            host.clearSelection()
+        }
+        loadAyahText(for: state.selection)
+    }
+
+    private func loadAyahText(for selection: QuranHostSelection?) {
+        let key = selection.map { AyahTextKey(verse: $0.verse, translationIds: $0.translationIds) }
+        guard key != ayahTextKey else {
+            return
+        }
+        ayahTextKey = key
+        ayahText = nil
+        guard let key else {
+            onAyahText?(nil)
+            return
+        }
+        Task { @MainActor [weak self, load = host.loadAyahText] in
+            let text = await load(key.verse)
+            guard let self, ayahTextKey == key else {
+                return
+            }
+            ayahText = text
+            onAyahText?(text)
+        }
     }
 
     private func turn(_ by: Int, from state: QuranHostState) {
@@ -137,6 +180,11 @@ public final class QuranHostReader {
             host.goToPage(page)
         }
     }
+}
+
+private struct AyahTextKey: Equatable {
+    let verse: AyahNumber
+    let translationIds: [Int]
 }
 
 extension QuranHostTheme {

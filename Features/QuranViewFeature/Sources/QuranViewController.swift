@@ -206,7 +206,7 @@ class QuranViewController: BaseViewController, QuranViewDelegate,
     // MARK: - Quran View Delegate
 
     func onQuranViewTapped(_ quranView: QuranView, at point: CGPoint) {
-        if interactor.autoTurnUsesPageTap() || interactor.voiceFollowUsesPageTap(at: point) {
+        if interactor.autoTurnUsesPageTap() || interactor.voiceFollowUsesPageTap(at: point) || interactor.hostTapUsed(at: point) {
             return
         }
         // As on quran_android, page taps leave the bars alone in focus mode.

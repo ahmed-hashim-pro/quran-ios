@@ -133,6 +133,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         var memorise: QuranMemorise?
         var teach: QuranTeach?
         var hostChrome: QuranHostChrome?
+        var studyText: ShareableVerseTextRetriever?
         var audioDownloadsBuilder: AudioDownloadsBuilder?
         var searchBuilder: SearchBuilder?
         var localTranslationsRetriever: LocalTranslationsRetriever?
@@ -579,37 +580,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         if let ayah = verses.first {
             deps.voiceFollow?.ayahPicked(ayah)
         }
-        #if QURAN_SYNC
-        let colorHighlights = deps.overlayService.overlays.colorHighlights
-        let bookmarkedVerses = Set(deps.annotationsObserver.collections.flatMap { collection in
-            collection.bookmarks.map(\.ayah)
-        })
-        #endif
-        #if QURAN_SYNC
-        var input = AyahMenuInput(
-            sourceView: sourceView,
-            pointInView: point,
-            verses: verses,
-            notes: notesInteractingVerses(verses),
-            highlightVerses: colorHighlights,
-            bookmarkedVerses: bookmarkedVerses,
-            readingBookmark: verses.count == 1
-                ? deps.annotationsObserver.latestReadingBookmark(at: [.ayah(verses[0])])
-                : nil
-        )
-        #else
-        var input = AyahMenuInput(
-            sourceView: sourceView,
-            pointInView: point,
-            verses: verses,
-            notes: notesInteractingVerses(verses)
-        )
-        #endif
-        input.canTag = deps.tagAyah != nil
-        input.canShareCard = deps.shareCard != nil
-        input.canShareText = ![.warsh, .qaloon].contains(readingPreferences.reading)
-        input.canRecite = isVoiceFollowAvailable && quranMode == .arabic
-        input.canLearn = isTeachFromHereAvailable
+        let input = ayahMenuInput(for: verses, in: sourceView, at: point)
         let ayahMenuViewController = deps.ayahMenuBuilder.build(withListener: self, input: input)
         presenter?.presentAyahMenu(ayahMenuViewController, in: sourceView, at: point)
     }
@@ -816,7 +787,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     private let wordTextPreferences = WordTextPreferences.shared
 
     var deps: Deps
-    private let input: QuranInput
+    let input: QuranInput
     var audioBanner: AudioBannerViewModel?
     private var hasTranslationStrip = false
     private var hasReadingModeBar = false
@@ -844,7 +815,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     /// Search holds its navigator weakly.
     private var searchNavigator: ReaderSearchNavigator?
 
-    private var contentViewController: ContentViewController?
+    var contentViewController: ContentViewController?
 
     var contentViewModel: ContentViewModel? {
         didSet {
@@ -903,6 +874,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         }
 
         (contentViewController, contentViewModel) = presentQuranContent(with: input)
+        attachHostSelectionIfNeeded()
         attachVoiceFollowIfNeeded()
         presentTranslationStripIfNeeded()
         presentReadingModeBarIfNeeded()
@@ -1079,7 +1051,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
     }
     #endif
 
-    private func notesInteractingVerses(_ verses: [AyahNumber]) -> [Note] {
+    func notesInteractingVerses(_ verses: [AyahNumber]) -> [Note] {
         deps.annotationsObserver.notes(interacting: verses)
     }
 

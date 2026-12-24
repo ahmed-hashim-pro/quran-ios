@@ -93,6 +93,10 @@ public struct QuranBuilder {
     public func hosting(_ hostChrome: QuranHostChrome) -> QuranBuilder {
         var builder = self
         builder.hostChrome = hostChrome
+        builder.studyText = ShareableVerseTextRetriever(
+            databasesURL: container.databasesURL,
+            quranFileURL: container.quranUthmaniV2Database
+        )
         return builder
     }
 
@@ -163,6 +167,7 @@ public struct QuranBuilder {
         interactorDeps.memorise = memorise
         interactorDeps.teach = teach
         interactorDeps.hostChrome = hostChrome
+        interactorDeps.studyText = studyText
         interactorDeps.audioDownloadsBuilder = AudioDownloadsBuilder(container: container)
         interactorDeps.searchBuilder = SearchBuilder(container: container)
         interactorDeps.localTranslationsRetriever = LocalTranslationsRetriever(databasesURL: container.databasesURL)
@@ -183,4 +188,5 @@ public struct QuranBuilder {
     let memorise: QuranMemorise?
     let teach: QuranTeach?
     private(set) var hostChrome: QuranHostChrome?
+    private(set) var studyText: ShareableVerseTextRetriever?
 }

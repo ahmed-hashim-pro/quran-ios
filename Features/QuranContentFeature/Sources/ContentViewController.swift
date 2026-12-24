@@ -69,6 +69,17 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
         return nil
     }
 
+    /// The ayah under `point` (in the window).
+    public func verse(at point: CGPoint) -> AyahNumber? {
+        let actions = viewModel.geometryActions
+        for action in actions {
+            if let verse = action.verse(point) {
+                return verse
+            }
+        }
+        return nil
+    }
+
     // MARK: Internal
 
     @objc
@@ -91,16 +102,6 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
         let pagesView = PagesView(viewModel: viewModel)
         let pagingController = UIHostingController(rootView: pagesView)
         addFullScreenChild(pagingController)
-    }
-
-    private func verse(at point: CGPoint) -> AyahNumber? {
-        let actions = viewModel.geometryActions
-        for action in actions {
-            if let verse = action.verse(point) {
-                return verse
-            }
-        }
-        return nil
     }
 
     // MARK: - Gestures
