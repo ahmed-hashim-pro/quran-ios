@@ -50,13 +50,7 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
     }
 
     public func word(at point: CGPoint) -> Word? {
-        let actions = viewModel.geometryActions
-        for action in actions {
-            if let word = action.word(point) {
-                return word
-            }
-        }
-        return nil
+        viewModel.shownWord(at: point)
     }
 
     /// The word under `point` (in the window), or one a finger's width from it: a finger is wider than a short word.
@@ -71,13 +65,7 @@ public final class ContentViewController: UIViewController, UIGestureRecognizerD
 
     /// The ayah under `point` (in the window).
     public func verse(at point: CGPoint) -> AyahNumber? {
-        let actions = viewModel.geometryActions
-        for action in actions {
-            if let verse = action.verse(point) {
-                return verse
-            }
-        }
-        return nil
+        viewModel.shownVerse(at: point)
     }
 
     // MARK: Internal
