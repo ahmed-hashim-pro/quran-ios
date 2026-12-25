@@ -55,6 +55,7 @@ struct ContentImageView: View {
         .geometryActions(
             PageGeometryActions(
                 id: ObjectIdentifier(viewModel),
+                page: viewModel.page,
                 word: { point in viewModel.wordAtGlobalPoint(point) },
                 verse: { point in viewModel.wordAtGlobalPoint(point)?.verse },
                 verseFrame: { verse in viewModel.globalFrame(of: verse) }

@@ -11,6 +11,8 @@ import SwiftUI
 
 public struct PageGeometryActions: Equatable {
     let id: AnyHashable
+    /// The page that draws this geometry, which for a split ayah is not always the ayah's own.
+    public let page: Page?
     public var word: @MainActor (CGPoint) -> Word?
     public var verse: @MainActor (CGPoint) -> AyahNumber?
     /// The frame, in the window, that a verse covers on this page, or nil when it is not on it.
@@ -18,11 +20,13 @@ public struct PageGeometryActions: Equatable {
 
     public init(
         id: some Hashable,
+        page: Page? = nil,
         word: @escaping (CGPoint) -> Word?,
         verse: @escaping (CGPoint) -> AyahNumber?,
         verseFrame: @escaping (AyahNumber) -> CGRect? = { _ in nil }
     ) {
         self.id = id
+        self.page = page
         self.word = word
         self.verse = verse
         self.verseFrame = verseFrame

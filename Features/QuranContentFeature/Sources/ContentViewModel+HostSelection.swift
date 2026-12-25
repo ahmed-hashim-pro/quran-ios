@@ -62,7 +62,12 @@ extension ContentViewModel {
         // A preloaded neighbour's recorded frame can overlap the shown page.
         let shown = contentLayout?.pagingStrategy == .singlePage ? Array(visiblePages.prefix(1)) : visiblePages
         for action in geometryActions {
-            if let found = hit(action), shown.isEmpty || shown.contains(where: { sharesSpread($0, page(found)) }) {
+            guard let found = hit(action) else {
+                continue
+            }
+            // By the page that drew it: a split ayah's own page is the later one.
+            let drawn = action.page ?? page(found)
+            if shown.isEmpty || shown.contains(where: { sharesSpread($0, drawn) }) {
                 return found
             }
         }

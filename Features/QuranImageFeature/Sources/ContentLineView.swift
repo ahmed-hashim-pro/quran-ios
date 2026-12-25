@@ -63,6 +63,7 @@ struct ContentLineView: View {
             .geometryActions(
                 PageGeometryActions(
                     id: ObjectIdentifier(viewModel),
+                    page: viewModel.page,
                     word: { _ in nil },
                     verse: { point in viewModel.verseAtGlobalPoint(point) },
                     verseFrame: { verse in viewModel.globalFrame(of: verse) }

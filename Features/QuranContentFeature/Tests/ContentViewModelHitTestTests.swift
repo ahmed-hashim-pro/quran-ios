@@ -94,6 +94,36 @@ final class ContentViewModelHitTestTests: XCTestCase {
         XCTAssertNil(sut.shownWord(at: .zero))
     }
 
+    func testASplitAyahIsPickedOnThePageThatDrawsIt() {
+        let split = splitAyah()
+        let sut = makeSUT(visible: [3], hits: [], quran: .hafsShemerly)
+        sut.geometryActions = [actions(0, hitting: split, on: 3)]
+
+        XCTAssertEqual(sut.shownVerse(at: .zero), split)
+    }
+
+    func testASplitAyahIsPickedOnThePageThatDrawsItForWords() {
+        let split = splitAyah()
+        let sut = makeSUT(visible: [3], hits: [], quran: .hafsShemerly)
+        sut.geometryActions = [actions(0, hitting: split, on: 3)]
+
+        XCTAssertEqual(sut.shownWord(at: .zero), word(split))
+    }
+
+    func testTheFirstHitWinsWithNoVisiblePages() {
+        let sut = makeSUT(visible: [42], hits: [verse(249), verse(256)])
+        sut.visiblePages = []
+
+        XCTAssertEqual(sut.shownVerse(at: .zero), verse(249))
+    }
+
+    func testTheFirstHitWinsWithNoVisiblePagesForWords() {
+        let sut = makeSUT(visible: [42], hits: [verse(249), verse(256)])
+        sut.visiblePages = []
+
+        XCTAssertEqual(sut.shownWord(at: .zero), word(verse(249)))
+    }
+
     // MARK: Private
 
     private let service = VerseOverlayService()
@@ -103,8 +133,15 @@ final class ContentViewModelHitTestTests: XCTestCase {
         AyahNumber(quran: .hafsMadani1405, sura: 2, ayah: ayah)!
     }
 
-    private func page(_ number: Int) -> Page {
-        Quran.hafsMadani1405.pages[number - 1]
+    private func page(_ number: Int, of quran: Quran = .hafsMadani1405) -> Page {
+        Page(quran: quran, pageNumber: number)!
+    }
+
+    /// Shemerly starts 2:16 at the foot of page 3, while its page table puts it on page 4.
+    private func splitAyah() -> AyahNumber {
+        let ayah = AyahNumber(quran: .hafsShemerly, sura: 2, ayah: 16)!
+        XCTAssertEqual(ayah.page.pageNumber, 4)
+        return ayah
     }
 
     private func firstVerse(ofPage number: Int) -> AyahNumber {
@@ -115,27 +152,34 @@ final class ContentViewModelHitTestTests: XCTestCase {
         Word(verse: verse, wordNumber: 1)
     }
 
-    private func actions(_ id: Int, hitting verse: AyahNumber) -> PageGeometryActions {
+    /// The geometry of page `number`, or of the ayah's own page.
+    private func actions(_ id: Int, hitting verse: AyahNumber, on number: Int? = nil) -> PageGeometryActions {
         let word = word(verse)
-        return PageGeometryActions(id: id, word: { _ in word }, verse: { _ in verse })
+        let drawn = number.map { page($0, of: verse.quran) } ?? verse.page
+        return PageGeometryActions(id: id, page: drawn, word: { _ in word }, verse: { _ in verse })
     }
 
     /// `hits` are what each loaded page answers, in the order the pages were collected.
-    private func makeSUT(visible: [Int], hits: [AyahNumber], layout: PagingStrategy? = nil) -> ContentViewModel {
+    private func makeSUT(
+        visible: [Int],
+        hits: [AyahNumber],
+        layout: PagingStrategy? = nil,
+        quran: Quran = .hafsMadani1405
+    ) -> ContentViewModel {
         let deps = ContentViewModel.Deps(
             analytics: AnalyticsLibrarySpy(),
             lastPageUpdater: LastPageUpdater(service: container.lastPageService()),
-            quran: .hafsMadani1405,
+            quran: quran,
             overlayService: service,
             imageDataSourceBuilder: ContentImageBuilder(container: container, overlayService: service),
             translationDataSourceBuilder: ContentTranslationBuilder(container: container, overlayService: service)
         )
-        let input = QuranInput(initialPage: page(visible[0]), lastPage: nil, navigationAyah: nil)
+        let input = QuranInput(initialPage: page(visible[0], of: quran), lastPage: nil, navigationAyah: nil)
         let sut = ContentViewModel(deps: deps, input: input, scheduler: DispatchQueue.test.eraseToAnyScheduler())
         if let layout {
             sut.onPageContentAppear(pagingStrategy: layout)
         }
-        sut.visiblePages = visible.map(page)
+        sut.visiblePages = visible.map { page($0, of: quran) }
         sut.geometryActions = hits.enumerated().map { actions($0.offset, hitting: $0.element) }
         return sut
     }

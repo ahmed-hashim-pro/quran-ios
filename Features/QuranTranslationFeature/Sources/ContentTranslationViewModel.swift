@@ -112,6 +112,8 @@ public final class ContentTranslationViewModel: ObservableObject {
     // MARK: Internal
 
     let tracker = CollectionTracker<TranslationItemId>()
+    /// The page these verses are shown for; nil outside the reader's pages.
+    var page: Page?
     @Published private(set) var reading: Reading
 
     @Published var selectedTranslations: [Translation.ID] {

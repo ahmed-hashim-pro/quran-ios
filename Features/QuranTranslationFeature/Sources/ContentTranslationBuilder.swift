@@ -48,6 +48,7 @@ public struct ContentTranslationBuilder {
             dataService: dataService,
             overlayService: overlayService
         )
+        viewModel.page = page
         viewModel.verses = page.verses
         return viewModel
     }

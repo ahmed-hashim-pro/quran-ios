@@ -65,6 +65,7 @@ public struct ContentTranslationView: View {
             .geometryActions(
                 PageGeometryActions(
                     id: ObjectIdentifier(viewModel),
+                    page: viewModel.page,
                     word: { _ in nil },
                     verse: { point in viewModel.ayahAtPoint(point) }
                 )
