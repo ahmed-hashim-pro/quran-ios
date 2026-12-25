@@ -94,13 +94,6 @@ public struct QuranPaginationView<Content: View>: View {
 }
 
 private struct QuranDoublePaginationView<Content: View>: View {
-    private struct DoublePage: Identifiable, Equatable {
-        let first: Page
-        let second: Page
-
-        var id: [Page] { [first, second] }
-    }
-
     // MARK: Internal
 
     @Binding var selection: [Page]
@@ -117,37 +110,43 @@ private struct QuranDoublePaginationView<Content: View>: View {
             selection: doublePageSelection,
             onVisiblePageChanged: onVisiblePageChanged
         ) {
-            ForEach(doublePages) { doublePage in
-                HStack(spacing: 0) {
-                    QuranSeparators.PageSideSeparator(leading: true)
-                    content(doublePage.first)
-                    QuranSeparators.PageMiddleSeparator()
-                    content(doublePage.second)
-                    QuranSeparators.PageSideSeparator(leading: false)
-                }
+            ForEach(PageSpread.spreads(of: pages)) { spread in
+                PageSpreadRow(spread: spread, content: content)
             }
         }
     }
 
     // MARK: Private
 
-    private var doublePageSelection: Binding<DoublePage> {
+    private var doublePageSelection: Binding<PageSpread> {
         Binding(
-            get: {
-                let pageIndex = selection.first.flatMap { pages.firstIndex(of: $0) } ?? 0
-                return doublePages[pageIndex / 2]
-            },
+            get: { PageSpread.spread(showing: selection, in: pages) },
             set: {
-                let newSelection = [$0.first, $0.second]
+                let newSelection = $0.pages
                 guard newSelection != selection else { return }
                 selection = newSelection
             }
         )
     }
+}
 
-    private var doublePages: [DoublePage] {
-        stride(from: 0, to: pages.count, by: 2).map {
-            DoublePage(first: pages[$0], second: pages[$0 + 1])
+struct PageSpreadRow<Content: View>: View {
+    let spread: PageSpread
+    let content: (Page) -> Content
+
+    var body: some View {
+        HStack(spacing: 0) {
+            QuranSeparators.PageSideSeparator(leading: true)
+            content(spread.first)
+            if let second = spread.second {
+                QuranSeparators.PageMiddleSeparator()
+                content(second)
+            } else {
+                // A lone page keeps its half: the separator's room stays, undrawn, beside an empty slot.
+                QuranSeparators.PageMiddleSeparator().hidden()
+                Color.clear
+            }
+            QuranSeparators.PageSideSeparator(leading: false)
         }
     }
 }

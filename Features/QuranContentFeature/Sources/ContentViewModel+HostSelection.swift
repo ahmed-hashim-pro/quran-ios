@@ -24,23 +24,24 @@ extension ContentViewModel {
 
     // MARK: Internal
 
-    /// Forgets the selection once no visible page shares its spread.
+    /// Forgets the selection once its page is no longer shown.
     func hostSelectionPagesChanged() {
-        guard let page = hostSelection?.page, !visiblePages.contains(where: { sharesSpread($0, page) }) else {
+        guard let page = hostSelection?.page, !shownPages.contains(page) else {
             return
         }
         selectForHost(nil)
     }
 
-    // MARK: Private
-
-    private func sharesSpread(_ first: Page, _ second: Page) -> Bool {
-        guard contentLayout?.pagingStrategy == .doublePage else {
-            return first == second
+    /// The pages on screen; with two, the whole spread, whichever of its pages is recorded.
+    var shownPages: [Page] {
+        switch contentLayout?.pagingStrategy {
+        case .doublePage where !visiblePages.isEmpty:
+            PageSpread.spread(showing: visiblePages, in: deps.quran.pages).pages
+        case .singlePage:
+            Array(visiblePages.prefix(1))
+        default:
+            visiblePages
         }
-        // Paired as `QuranPaginationView` pairs them: by index in the reading's pages.
-        let pages = deps.quran.pages
-        return pages.firstIndex(of: first).map { $0 / 2 } == pages.firstIndex(of: second).map { $0 / 2 }
     }
 }
 
@@ -60,14 +61,14 @@ extension ContentViewModel {
 
     private func firstShownHit<Hit>(_ hit: (PageGeometryActions) -> Hit?, on page: (Hit) -> Page) -> Hit? {
         // A preloaded neighbour's recorded frame can overlap the shown page.
-        let shown = contentLayout?.pagingStrategy == .singlePage ? Array(visiblePages.prefix(1)) : visiblePages
+        let shown = shownPages
         for action in geometryActions {
             guard let found = hit(action) else {
                 continue
             }
             // By the page that drew it: a split ayah's own page is the later one.
             let drawn = action.page ?? page(found)
-            if shown.isEmpty || shown.contains(where: { sharesSpread($0, drawn) }) {
+            if shown.isEmpty || shown.contains(drawn) {
                 return found
             }
         }

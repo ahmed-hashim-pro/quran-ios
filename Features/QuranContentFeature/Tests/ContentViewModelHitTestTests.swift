@@ -124,6 +124,35 @@ final class ContentViewModelHitTestTests: XCTestCase {
         XCTAssertEqual(sut.shownWord(at: .zero), word(verse(249)))
     }
 
+    func testOnlyThePageOfTheLoneSpreadIsShown() {
+        let sut = makeSUT(visible: [521], hits: [], layout: .doublePage, quran: .hafsShemerly)
+        let hidden = firstVerse(ofPage: 520, of: .hafsShemerly)
+        let shown = firstVerse(ofPage: 521, of: .hafsShemerly)
+        sut.geometryActions = [actions(0, hitting: hidden)]
+
+        XCTAssertEqual(sut.shownPages, [page(521, of: .hafsShemerly)])
+        XCTAssertNil(sut.shownVerse(at: .zero))
+        XCTAssertNil(sut.shownWord(at: .zero))
+
+        sut.geometryActions.append(actions(1, hitting: shown))
+
+        XCTAssertEqual(sut.shownVerse(at: .zero), shown)
+        XCTAssertEqual(sut.shownWord(at: .zero), word(shown))
+    }
+
+    func testAnActionWithoutAPageIsJudgedByItsAyahsPage() {
+        let sut = makeSUT(visible: [42], hits: [])
+        sut.geometryActions = [unpagedActions(0, hitting: verse(249))]
+
+        XCTAssertNil(sut.shownVerse(at: .zero))
+        XCTAssertNil(sut.shownWord(at: .zero))
+
+        sut.geometryActions.append(unpagedActions(1, hitting: verse(256)))
+
+        XCTAssertEqual(sut.shownVerse(at: .zero), verse(256))
+        XCTAssertEqual(sut.shownWord(at: .zero), word(verse(256)))
+    }
+
     // MARK: Private
 
     private let service = VerseOverlayService()
@@ -144,8 +173,8 @@ final class ContentViewModelHitTestTests: XCTestCase {
         return ayah
     }
 
-    private func firstVerse(ofPage number: Int) -> AyahNumber {
-        page(number).firstVerse
+    private func firstVerse(ofPage number: Int, of quran: Quran = .hafsMadani1405) -> AyahNumber {
+        page(number, of: quran).firstVerse
     }
 
     private func word(_ verse: AyahNumber) -> Word {
@@ -157,6 +186,11 @@ final class ContentViewModelHitTestTests: XCTestCase {
         let word = word(verse)
         let drawn = number.map { page($0, of: verse.quran) } ?? verse.page
         return PageGeometryActions(id: id, page: drawn, word: { _ in word }, verse: { _ in verse })
+    }
+
+    private func unpagedActions(_ id: Int, hitting verse: AyahNumber) -> PageGeometryActions {
+        let word = word(verse)
+        return PageGeometryActions(id: id, word: { _ in word }, verse: { _ in verse })
     }
 
     /// `hits` are what each loaded page answers, in the order the pages were collected.
