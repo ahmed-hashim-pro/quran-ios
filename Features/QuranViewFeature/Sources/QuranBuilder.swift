@@ -52,6 +52,8 @@ public typealias QuranAdvancedOptionsOpener = @MainActor (_ presenter: UIViewCon
 public protocol QuranReaderNavigating: AnyObject {
     func navigate(to page: Page)
     func navigate(to ayah: AyahNumber)
+    /// With `selecting` false, a selecting host gets no selection, as when the ayah only marks a place.
+    func navigate(to ayah: AyahNumber, selecting: Bool)
 }
 
 @MainActor

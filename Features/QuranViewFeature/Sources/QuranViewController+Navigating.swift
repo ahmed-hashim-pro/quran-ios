@@ -13,4 +13,8 @@ extension QuranViewController: QuranReaderNavigating {
     func navigate(to ayah: AyahNumber) {
         interactor.navigate(to: .ayah(ayah))
     }
+
+    func navigate(to ayah: AyahNumber, selecting: Bool) {
+        interactor.navigate(to: ayah, selecting: selecting)
+    }
 }

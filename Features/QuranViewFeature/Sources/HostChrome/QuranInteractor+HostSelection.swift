@@ -12,6 +12,7 @@ import QuranKit
 import QuranTextKit
 import TranslationService
 import UIKit
+import VLogging
 
 extension QuranInteractor {
     // MARK: Internal
@@ -71,7 +72,7 @@ extension QuranInteractor {
         }
         contentViewModel.selectsForHost = true
         // The content turned to it before it could select, and a selection from before a reload is stale.
-        contentViewModel.selectForHost(input.navigationAyah)
+        contentViewModel.selectForHost(input.selectedOnOpening)
         guard link.selectionCancellables.isEmpty else {
             return
         }
@@ -84,6 +85,18 @@ extension QuranInteractor {
         SelectedTranslationsPreferences.shared.$selectedTranslationIds
             .sink { [weak self] _ in self?.hostLink?.changed() }
             .store(in: &link.selectionCancellables)
+    }
+
+    func navigate(to ayah: AyahNumber, selecting: Bool) {
+        guard isHostChromeOn, !selecting else {
+            navigate(to: .ayah(ayah))
+            return
+        }
+        logger.info("Quran: navigate to \(ayah.nonLocalizedDescription) without selecting")
+        contentViewModel?.removeAyahMenuHighlight()
+        presenter?.dismissPresentedViewController { [weak self] in
+            self?.contentViewModel?.navigate(to: ayah, selecting: false)
+        }
     }
 
     func hostSelection() -> QuranHostSelection? {

@@ -134,10 +134,12 @@ public final class ContentViewModel: ObservableObject {
     }
 
     /// Turns to `ayah` and highlights it for a moment.
-    public func navigate(to ayah: AyahNumber) {
+    public func navigate(to ayah: AyahNumber, selecting: Bool = true) {
         // The page first: the highlighter forgets a verse that is not on the visible pages.
         visiblePages = [ayah.page]
-        selectForHost(ayah)
+        if selecting {
+            selectForHost(ayah)
+        }
         navigationHighlighter.navigate(to: ayah)
     }
 
