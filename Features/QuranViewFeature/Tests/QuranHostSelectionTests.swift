@@ -178,10 +178,18 @@ final class QuranHostSelectionTests: XCTestCase {
         XCTAssertEqual(fake.loads, [first, first])
     }
 
-    func testAFailedLoadGivesAnEmptyTextForTheAyah() {
+    func testAFailedLoadSaysItFailed() {
         let result = QuranHostAyahText.make(for: second, study: nil, showsArabic: true)
 
-        XCTAssertEqual(result, QuranHostAyahText(sura: 2, ayah: 2, arabic: nil, translations: []))
+        XCTAssertTrue(result.failed)
+        XCTAssertNil(result.arabic)
+        XCTAssertEqual(result.translations, [])
+    }
+
+    func testALoadedTextHasNotFailed() {
+        let result = QuranHostAyahText.make(for: first, study: study(translations: []), showsArabic: true)
+
+        XCTAssertFalse(result.failed)
     }
 
     func testNoArabicWhenTheReadingCannotShareText() {
@@ -261,7 +269,7 @@ private final class FakeReader {
     private(set) var loads: [AyahNumber] = []
 
     static func text(_ verse: AyahNumber) -> QuranHostAyahText {
-        QuranHostAyahText(sura: verse.sura.suraNumber, ayah: verse.ayah, arabic: "arabic \(verse.ayah)", translations: [])
+        QuranHostAyahText(sura: verse.sura.suraNumber, ayah: verse.ayah, arabic: "arabic \(verse.ayah)", translations: [], failed: false)
     }
 
     func finishLoad(_ verse: AyahNumber, with text: QuranHostAyahText?) {

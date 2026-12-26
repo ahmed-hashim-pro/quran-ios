@@ -118,6 +118,8 @@ public struct QuranHostAyahText: Equatable, Sendable {
     /// Nil on a print whose text the ayah menu does not share.
     public let arabic: String?
     public let translations: [QuranHostAyahTranslation]
+    /// The load failed, which is not the same as having no translation to show.
+    public let failed: Bool
 }
 
 public struct QuranHostAyahTranslation: Equatable, Sendable {
@@ -128,7 +130,7 @@ public struct QuranHostAyahTranslation: Equatable, Sendable {
 }
 
 extension QuranHostAyahText {
-    /// `study` is nil when it failed to load: the ayah still gets a text, an empty one, so the host stops waiting.
+    /// `study` is nil when it failed to load: the ayah still gets a text, a failed one, so the host stops waiting.
     static func make(for ayah: AyahNumber, study: ShareableVerseStudy?, showsArabic: Bool) -> QuranHostAyahText {
         QuranHostAyahText(
             sura: ayah.sura.suraNumber,
@@ -141,7 +143,8 @@ extension QuranHostAyahText {
                     text: translation.text,
                     rightToLeft: translation.isRightToLeft
                 )
-            }
+            },
+            failed: study == nil
         )
     }
 }
