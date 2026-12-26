@@ -2,6 +2,7 @@ import AnalyticsFake
 import AnnotationsService
 import AppDependenciesFake
 import CombineSchedulers
+import CoreGraphics
 import QuranImageFeature
 import QuranKit
 import QuranPagesFeature
@@ -81,7 +82,32 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
         XCTAssertNil(plain.hostSelection)
     }
 
+    func testTheFrameCoversBothPagesOfTheSpreadAfterAJump() {
+        let sut = makeSUT(visible: [4], hits: [], layout: .doublePage)
+        sut.geometryActions = [framing(3, left), framing(4, right)]
+
+        XCTAssertEqual(sut.shownPages, [page(3), page(4)])
+        XCTAssertEqual(sut.frame(ofAyahsFrom: firstVerse(ofPage: 3), to: firstVerse(ofPage: 4)), left.union(right))
+    }
+
+    func testWithOnePageTheFrameReadsOnlyThatPage() {
+        let sut = makeSUT(visible: [4], hits: [], layout: .singlePage)
+        sut.geometryActions = [framing(3, left), framing(4, right)]
+
+        XCTAssertEqual(sut.frame(ofAyahsFrom: firstVerse(ofPage: 3), to: firstVerse(ofPage: 4)), right)
+    }
+
+    func testBeforeThePagesAppearTheFrameReadsTheVisiblePages() {
+        let sut = makeSUT(visible: [4], hits: [])
+        sut.geometryActions = [framing(3, left), framing(4, right)]
+
+        XCTAssertEqual(sut.frame(ofAyahsFrom: firstVerse(ofPage: 3), to: firstVerse(ofPage: 4)), right)
+    }
+
     // MARK: Private
+
+    private let left = CGRect(x: 0, y: 10, width: 40, height: 20)
+    private let right = CGRect(x: 100, y: 50, width: 40, height: 20)
 
     private let container = AppDependenciesFake()
 
@@ -104,6 +130,17 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
     private func actions(_ id: Int, hitting verse: AyahNumber) -> PageGeometryActions {
         let word = Word(verse: verse, wordNumber: 1)
         return PageGeometryActions(id: id, page: verse.page, word: { _ in word }, verse: { _ in verse })
+    }
+
+    private func framing(_ number: Int, _ rect: CGRect) -> PageGeometryActions {
+        let drawn = page(number)
+        return PageGeometryActions(
+            id: number,
+            page: drawn,
+            word: { _ in nil },
+            verse: { _ in nil },
+            verseFrame: { $0.page == drawn ? rect : nil }
+        )
     }
 
     /// `hits` are what each loaded page answers, in the order the pages were collected.

@@ -109,13 +109,8 @@ extension QuranInteractor {
     private func hostState() -> QuranHostState {
         let pages = visiblePages.sorted()
         var state = QuranHostState()
-        state.page = pages.first?.pageNumber ?? 1
-        state.pages = pages.map(\.pageNumber)
+        state.place(visible: pages, shown: contentViewModel?.shownPages ?? pages)
         state.pageCount = deps.quran.pages.count
-        state.sura = pages.first?.startSura.suraNumber ?? 1
-        state.suras = pages.flatMap(\.suras).map(\.suraNumber).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-        state.juz = pages.first?.startJuz.juzNumber ?? 1
-        state.quarter = pages.first?.quarter?.quarterNumber
         state.printName = readingPreferences.reading.printName() ?? ""
         state.translation = quranMode == .translation
         state.pageBookmarked = isPageBookmarked(pages)

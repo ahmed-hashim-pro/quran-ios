@@ -181,7 +181,7 @@ public final class ContentViewModel: ObservableObject {
 
     /// The frame, in the window, that ayahs `from` to `to` cover on the pages in view, or nil when none is on one.
     public func frame(ofAyahsFrom from: AyahNumber, to: AyahNumber) -> CGRect? {
-        let verses = from.array(to: to).filter { visiblePages.contains($0.page) }
+        let verses = from.array(to: to).filter { shownPages.contains($0.page) }
         var union = CGRect.null
         for verse in verses {
             for action in geometryActions {

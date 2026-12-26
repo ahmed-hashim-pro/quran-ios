@@ -160,6 +160,20 @@ public struct QuranHostState: Equatable, Sendable {
     public var selection: QuranHostSelection?
 }
 
+extension QuranHostState {
+    /// `visible` is where the reader was sent; `shown` is the whole spread around it.
+    mutating func place(visible: [Page], shown: [Page]) {
+        let asked = visible.sorted().first
+        let spread = shown.sorted()
+        page = asked?.pageNumber ?? 1
+        pages = spread.map(\.pageNumber)
+        sura = asked?.startSura.suraNumber ?? 1
+        suras = spread.flatMap(\.suras).map(\.suraNumber).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        juz = asked?.startJuz.juzNumber ?? 1
+        quarter = asked?.quarter?.quarterNumber
+    }
+}
+
 public enum QuranHostCommand: Equatable, Sendable {
     case back
     case goToPage(Int)

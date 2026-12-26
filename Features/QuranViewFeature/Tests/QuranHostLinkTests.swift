@@ -1,5 +1,6 @@
 import Combine
 import NoorUI
+import QuranKit
 import UIKit
 import XCTest
 @testable import QuranViewFeature
@@ -106,6 +107,55 @@ final class QuranHostLinkTests: XCTestCase {
         sut.send(.turn(1))
         sut.send(.turn(-1))
         XCTAssertEqual(fake.calls, ["goToPage 11", "goToPage 12", "goToPage 9"])
+    }
+
+    func test_afterAJumpTheStateNamesThePageAskedForAndTheWholeSpread() {
+        var state = QuranHostState()
+
+        state.place(visible: [page(4)], shown: [page(4), page(3)])
+
+        XCTAssertEqual(state.page, 4)
+        XCTAssertEqual(state.pages, [3, 4])
+        XCTAssertEqual(state.sura, page(4).startSura.suraNumber)
+        XCTAssertEqual(state.suras, [2])
+
+        state.place(visible: [page(2)], shown: [page(1), page(2)])
+
+        XCTAssertEqual(state.suras, [1, 2])
+    }
+
+    func test_theFirstTurnAfterAJumpLeavesTheSpread() {
+        let fake = FakeReader()
+        fake.base.place(visible: [page(4)], shown: [page(3), page(4)])
+        let sut = fake.makeLink()
+
+        sut.send(.turn(1))
+        sut.send(.turn(-1))
+
+        XCTAssertEqual(fake.calls, ["goToPage 5", "goToPage 2"])
+    }
+
+    func test_aTurnBackFromTheFirstSpreadGoesNowhere() {
+        let fake = FakeReader()
+        fake.base.place(visible: [page(2)], shown: [page(1), page(2)])
+        let sut = fake.makeLink()
+
+        sut.send(.turn(-1))
+
+        XCTAssertEqual(fake.calls, [])
+    }
+
+    func test_withOnePageShownTheStateIsAsBefore() {
+        var state = QuranHostState()
+
+        state.place(visible: [page(10)], shown: [page(10)])
+
+        XCTAssertEqual(state.page, 10)
+        XCTAssertEqual(state.pages, [10])
+        XCTAssertEqual(state.sura, page(10).startSura.suraNumber)
+        XCTAssertEqual(state.suras, page(10).suras.map(\.suraNumber))
+        XCTAssertEqual(state.juz, page(10).startJuz.juzNumber)
+        XCTAssertEqual(state.quarter, page(10).quarter?.quarterNumber)
     }
 
     func test_whileThePagesAreNotThereOnlyBackRuns() {
@@ -232,6 +282,10 @@ final class QuranHostLinkTests: XCTestCase {
 
     private var themeStyle: ThemeStyle!
     private var appearance: AppearanceMode!
+
+    private func page(_ number: Int) -> Page {
+        Page(quran: .hafsMadani1405, pageNumber: number)!
+    }
 
     private func settle() async {
         try? await Task.sleep(nanoseconds: 30_000_000)

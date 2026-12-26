@@ -22,18 +22,8 @@ extension ContentViewModel {
         overlays.hostSelection = ayah
     }
 
-    // MARK: Internal
-
-    /// Forgets the selection once its page is no longer shown.
-    func hostSelectionPagesChanged() {
-        guard let page = hostSelection?.page, !shownPages.contains(page) else {
-            return
-        }
-        selectForHost(nil)
-    }
-
     /// The pages on screen; with two, the whole spread, whichever of its pages is recorded.
-    var shownPages: [Page] {
+    public var shownPages: [Page] {
         switch contentLayout?.pagingStrategy {
         case .doublePage where !visiblePages.isEmpty:
             PageSpread.spread(showing: visiblePages, in: deps.quran.pages).pages
@@ -42,6 +32,16 @@ extension ContentViewModel {
         default:
             visiblePages
         }
+    }
+
+    // MARK: Internal
+
+    /// Forgets the selection once its page is no longer shown.
+    func hostSelectionPagesChanged() {
+        guard let page = hostSelection?.page, !shownPages.contains(page) else {
+            return
+        }
+        selectForHost(nil)
     }
 }
 
