@@ -34,11 +34,32 @@ extension ContentViewModel {
         }
     }
 
+    /// The selection's own page when shown, or else the shown page where it opens.
+    public var hostSelectionPage: Page? {
+        guard let ayah = hostSelection else {
+            return nil
+        }
+        let drawing = shownPagesDrawing(ayah)
+        return drawing.contains(ayah.page) ? ayah.page : drawing.first ?? ayah.page
+    }
+
     // MARK: Internal
 
-    /// Forgets the selection once its page is no longer shown.
+    /// The shown pages that are the ayah's own or that draw words of it, as a split ayah's earlier page does.
+    func shownPagesDrawing(_ ayah: AyahNumber) -> [Page] {
+        shownPages.filter { page in
+            page == ayah.page || geometryActions.contains { action in
+                guard action.page == page, let frame = action.verseFrame(ayah) else {
+                    return false
+                }
+                return !frame.isNull
+            }
+        }
+    }
+
+    /// Forgets the selection once no shown page draws it.
     func hostSelectionPagesChanged() {
-        guard let page = hostSelection?.page, !shownPages.contains(page) else {
+        guard let hostSelection, shownPagesDrawing(hostSelection).isEmpty else {
             return
         }
         selectForHost(nil)

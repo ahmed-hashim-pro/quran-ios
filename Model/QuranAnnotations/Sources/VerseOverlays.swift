@@ -60,7 +60,10 @@ extension VerseOverlays {
         overlays.recitingVerse = recitingVerse.flatMap { $0.page == page ? $0 : nil }
         overlays.recitedWord = recitedWord.flatMap { $0.verse.page == page ? $0 : nil }
         overlays.voiceCheck = voiceCheck?.restricted(to: page)
-        overlays.hostSelection = hostSelection.flatMap { $0.page == page ? $0 : nil }
+        // A split ayah opens at the foot of the page before its own, and only a page's first ayah can be one.
+        overlays.hostSelection = hostSelection.flatMap {
+            $0.page == page || ($0 == $0.page.firstVerse && $0.page.previous == page) ? $0 : nil
+        }
         #if QURAN_SYNC
         overlays.collectionVerses = collectionVerses.filter { $0.page == page }
         overlays.readingBookmarks = readingBookmarks.filter { bookmark in

@@ -115,6 +115,7 @@ extension QuranInteractor {
         ]
         return QuranHostSelection(
             verse: verse,
+            page: contentViewModel?.hostSelectionPage ?? verse.page,
             actions: Set(conditions.filter(\.1).map(\.0)),
             translationIds: SelectedTranslationsPreferences.shared.selectedTranslationIds
         )

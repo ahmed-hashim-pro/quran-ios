@@ -130,6 +130,44 @@ final class VerseOverlaysRecitationTests: XCTestCase {
         XCTAssertNil(overlays.restricted(to: Quran.hafsMadani1405.pages[1]).hostSelection)
     }
 
+    func test_restricted_keepsAHostSelectionThatOpensItsPageOnThePageBeforeToo() {
+        let pages = Quran.hafsShemerly.pages
+        let split = AyahNumber(quran: .hafsShemerly, sura: 2, ayah: 16)!
+        XCTAssertEqual(split, pages[3].firstVerse)
+        var overlays = VerseOverlays()
+        overlays.hostSelection = split
+
+        XCTAssertEqual(overlays.restricted(to: pages[2]).hostSelection, split)
+        XCTAssertEqual(overlays.restricted(to: pages[3]).hostSelection, split)
+        XCTAssertNil(overlays.restricted(to: pages[1]).hostSelection)
+        XCTAssertNil(overlays.restricted(to: pages[4]).hostSelection)
+    }
+
+    func test_restricted_aHostSelectionInsideItsPageStaysOnItsPage() {
+        let pages = Quran.hafsShemerly.pages
+        let second = pages[3].verses[1]
+        var overlays = VerseOverlays()
+        overlays.hostSelection = second
+
+        XCTAssertEqual(overlays.restricted(to: pages[3]).hostSelection, second)
+        XCTAssertNil(overlays.restricted(to: pages[2]).hostSelection)
+    }
+
+    func test_restricted_otherOverlaysOfAPageOpenerStayOnTheirPage() {
+        let pages = Quran.hafsShemerly.pages
+        let split = pages[3].firstVerse
+        var overlays = VerseOverlays()
+        overlays.selectedVerses = [split]
+        overlays.playingVerses = [split]
+        overlays.recitingVerse = split
+
+        let before = overlays.restricted(to: pages[2])
+
+        XCTAssertEqual(before.selectedVerses, [])
+        XCTAssertEqual(before.playingVerses, [])
+        XCTAssertNil(before.recitingVerse)
+    }
+
     func test_hostSelection_neverAsksToScroll() {
         let verses = Quran.hafsMadani1405.pages[3].verses
         var before = VerseOverlays()

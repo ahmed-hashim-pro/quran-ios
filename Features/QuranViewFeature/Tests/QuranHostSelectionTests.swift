@@ -27,6 +27,16 @@ final class QuranHostSelectionTests: XCTestCase {
         XCTAssertEqual(sut.state?.selection?.translationIds, [3])
     }
 
+    func testTheSelectionReportsTheShownPageThatDrawsIt() {
+        let split = AyahNumber(quran: .hafsShemerly, sura: 2, ayah: 16)!
+        XCTAssertEqual(split.page.pageNumber, 4)
+        let drawn = Page(quran: .hafsShemerly, pageNumber: 3)!
+
+        let sut = QuranHostSelection(verse: split, page: drawn, actions: [], translationIds: [])
+
+        XCTAssertEqual(sut.page, 3)
+    }
+
     func testBusyClearsTheSelection() async {
         for busy in [QuranHostBusy.autoTurn, .voiceFollow] {
             let fake = FakeReader()
@@ -218,7 +228,7 @@ final class QuranHostSelectionTests: XCTestCase {
         actions: Set<QuranHostAyahAction> = [.play],
         translationIds: [Int] = []
     ) -> QuranHostSelection {
-        QuranHostSelection(verse: verse, actions: actions, translationIds: translationIds)
+        QuranHostSelection(verse: verse, page: verse.page, actions: actions, translationIds: translationIds)
     }
 
     private func text(_ verse: AyahNumber) -> QuranHostAyahText {

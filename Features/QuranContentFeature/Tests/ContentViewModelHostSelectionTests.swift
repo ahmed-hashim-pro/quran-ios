@@ -104,7 +104,63 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
         XCTAssertEqual(sut.frame(ofAyahsFrom: firstVerse(ofPage: 3), to: firstVerse(ofPage: 4)), right)
     }
 
+    func testASplitAyahSelectedOnItsOpeningIsKeptThere() {
+        let sut = makeSplitSUT(visible: [3], layout: .singlePage)
+        sut.geometryActions = [drawing(split, on: 3)]
+        sut.selectForHost(split)
+
+        sut.visiblePages = [shemerly(3)]
+
+        XCTAssertEqual(sut.hostSelection, split)
+        XCTAssertEqual(sut.hostSelectionPage, shemerly(3))
+    }
+
+    func testASplitAyahIsKeptOnTurningBackToItsOpening() {
+        let sut = makeSplitSUT(visible: [4], layout: .singlePage)
+        sut.geometryActions = [drawing(split, on: 3)]
+        sut.selectForHost(split)
+
+        sut.visiblePages = [shemerly(3)]
+
+        XCTAssertEqual(sut.hostSelection, split)
+        XCTAssertEqual(sut.hostSelectionPage, shemerly(3))
+
+        sut.visiblePages = [shemerly(4)]
+        sut.geometryActions = []
+        sut.visiblePages = [shemerly(3)]
+
+        XCTAssertNil(sut.hostSelection)
+        XCTAssertNil(sut.hostSelectionPage)
+    }
+
+    func testASplitAyahsPageIsItsOwnWhenBothAreShown() {
+        let sut = makeSplitSUT(visible: [3, 4], layout: .doublePage)
+        sut.geometryActions = [drawing(split, on: 3)]
+        sut.selectForHost(split)
+
+        XCTAssertEqual(sut.shownPages, [shemerly(3), shemerly(4)])
+        XCTAssertEqual(sut.hostSelectionPage, shemerly(4))
+    }
+
+    func testWithoutTheHostNothingIsSelectedOrCleared() {
+        let sut = makeSUT(visible: [4], hits: [], layout: .singlePage, quran: .hafsShemerly)
+        let plain = makeSUT(visible: [4], hits: [], layout: .singlePage, quran: .hafsShemerly)
+        sut.geometryActions = [drawing(split, on: 3)]
+
+        sut.selectForHost(split)
+        for number in [3, 5] {
+            sut.visiblePages = [shemerly(number)]
+            plain.visiblePages = [shemerly(number)]
+        }
+
+        XCTAssertEqual(sut.overlays, plain.overlays)
+        XCTAssertNil(sut.hostSelectionPage)
+    }
+
     // MARK: Private
+
+    /// Shemerly starts 2:16 at the foot of page 3, while its page table puts it on page 4.
+    private let split = AyahNumber(quran: .hafsShemerly, sura: 2, ayah: 16)!
 
     private let left = CGRect(x: 0, y: 10, width: 40, height: 20)
     private let right = CGRect(x: 100, y: 50, width: 40, height: 20)
@@ -141,6 +197,27 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
             verse: { _ in nil },
             verseFrame: { $0.page == drawn ? rect : nil }
         )
+    }
+
+    private func shemerly(_ number: Int) -> Page {
+        page(number, of: .hafsShemerly)
+    }
+
+    private func drawing(_ verse: AyahNumber, on number: Int) -> PageGeometryActions {
+        let frame = left
+        return PageGeometryActions(
+            id: number,
+            page: shemerly(number),
+            word: { _ in nil },
+            verse: { _ in nil },
+            verseFrame: { $0 == verse ? frame : nil }
+        )
+    }
+
+    private func makeSplitSUT(visible: [Int], layout: PagingStrategy) -> ContentViewModel {
+        let sut = makeSUT(visible: visible, hits: [], layout: layout, quran: .hafsShemerly)
+        sut.selectsForHost = true
+        return sut
     }
 
     /// `hits` are what each loaded page answers, in the order the pages were collected.

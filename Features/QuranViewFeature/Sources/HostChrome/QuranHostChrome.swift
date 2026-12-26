@@ -86,8 +86,9 @@ public enum QuranHostAyahAction: String, CaseIterable, Sendable {
 public struct QuranHostSelection: Equatable, Sendable {
     // MARK: Lifecycle
 
-    init(verse: AyahNumber, actions: Set<QuranHostAyahAction>, translationIds: [Int]) {
+    init(verse: AyahNumber, page: Page, actions: Set<QuranHostAyahAction>, translationIds: [Int]) {
         self.verse = verse
+        shownPage = page
         self.actions = actions
         self.translationIds = translationIds
     }
@@ -99,11 +100,16 @@ public struct QuranHostSelection: Equatable, Sendable {
 
     public var sura: Int { verse.sura.suraNumber }
     public var ayah: Int { verse.ayah }
-    public var page: Int { verse.page.pageNumber }
+    /// A shown page that draws the ayah, which for a split ayah is not always its own.
+    public var page: Int { shownPage.pageNumber }
 
     // MARK: Internal
 
     let verse: AyahNumber
+
+    // MARK: Private
+
+    private let shownPage: Page
 }
 
 public struct QuranHostAyahText: Equatable, Sendable {
