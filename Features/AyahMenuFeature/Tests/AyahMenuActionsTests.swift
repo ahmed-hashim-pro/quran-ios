@@ -87,13 +87,42 @@ final class AyahMenuActionsTests: XCTestCase {
         XCTAssertTrue(listener.shownErrors.isEmpty)
     }
 
+    func testWithNoActionsMadeTheMenuOffersWhatItDid() {
+        let listener = ListenerSpy()
+        let sut = makeViewModel(listener: listener)
+
+        XCTAssertFalse(sut.canTag)
+        XCTAssertFalse(makeViewModel(listener: listener, canShareCard: false).canShareCard)
+        XCTAssertFalse(makeViewModel(listener: listener, canShareText: false).canShareCard)
+        sut.play()
+
+        XCTAssertEqual(listener.played, [.init(from: verse, to: nil, repeatVerses: false)])
+    }
+
+    func testMakingActionsLeavesTheMenuAsItWas() {
+        pasteboard.string = "not copied"
+        let listener = ListenerSpy()
+
+        _ = AyahMenuActions(viewModel: makeViewModel(listener: listener))
+
+        XCTAssertEqual(listener.played, [])
+        XCTAssertNil(listener.sharedLines)
+        XCTAssertNil(listener.sharedCard)
+        XCTAssertTrue(listener.shownErrors.isEmpty)
+        XCTAssertEqual(pasteboard.string, "not copied")
+    }
+
     // MARK: Private
 
     private var originalQuranMode = QuranContentStatePreferences.shared.quranMode
     private var pasteboard: UIPasteboard!
     private let verse = AyahNumber(quran: .hafsMadani1405, sura: 1, ayah: 1)!
 
-    private func makeViewModel(listener: ListenerSpy, canShareText: Bool = true) -> AyahMenuViewModel {
+    private func makeViewModel(
+        listener: ListenerSpy,
+        canShareText: Bool = true,
+        canShareCard: Bool = true
+    ) -> AyahMenuViewModel {
         let viewModel = AyahMenuViewModel(deps: .init(
             sourceView: UIView(),
             pointInView: .zero,
@@ -105,7 +134,7 @@ final class AyahMenuActionsTests: XCTestCase {
             notes: [],
             noteService: NoteService(persistence: EmptyNotePersistence(), analytics: AnalyticsLibrarySpy()),
             canShareText: canShareText,
-            canShareCard: true,
+            canShareCard: canShareCard,
             pasteboard: pasteboard
         ))
         viewModel.listener = listener

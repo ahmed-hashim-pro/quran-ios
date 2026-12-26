@@ -53,9 +53,7 @@ final class ShareableVerseTextRetrieverTests: XCTestCase {
         let tests = [
             (
                 verses: [quran.suras[0].verses[2]],
-                result: ["\(rightToLeftMark)ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ﴿ ٣ ﴾\(endMark)",
-                         "",
-                         "Al-Fātihah, Ayah 3"]
+                result: thirdAyahShareText
             ),
             (
                 verses: [quran.suras[0].verses[0], quran.suras[0].verses[1], quran.suras[0].verses[2]],
@@ -159,6 +157,18 @@ final class ShareableVerseTextRetrieverTests: XCTestCase {
         }
     }
 
+    func testShareTextIsTheSameBeforeAndAfterTheStudyText() async throws {
+        statePreferences.quranMode = .arabic
+        let verse = quran.suras[0].verses[2]
+        let before = try await shareableTextRetriever.textForVerses([verse])
+
+        _ = try await shareableTextRetriever.studyText(for: verse)
+        let after = try await shareableTextRetriever.textForVerses([verse])
+
+        XCTAssertEqual(before, thirdAyahShareText)
+        XCTAssertEqual(after, before)
+    }
+
     func testStudyTextWithNoTranslation() async throws {
         try await localTranslationsFake.setTranslations([])
 
@@ -201,6 +211,12 @@ final class ShareableVerseTextRetrieverTests: XCTestCase {
     }
 
     // MARK: Private
+
+    private var thirdAyahShareText: [String] {
+        ["\(rightToLeftMark)ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ﴿ ٣ ﴾\(endMark)",
+         "",
+         "Al-Fātihah, Ayah 3"]
+    }
 
     private var shareableTextRetriever: ShareableVerseTextRetriever!
     private var textService: QuranTextDataService!
