@@ -276,9 +276,16 @@ public final class ContentViewModel: ObservableObject {
     /// Scrolls content rebuilt for another mode or pagination to the navigated verse again.
     func onPageContentAppear(pagingStrategy: PagingStrategy) {
         let layout = ContentLayout(quranMode: quranMode, pagingStrategy: pagingStrategy)
-        defer { contentLayout = layout }
-        if let contentLayout, contentLayout != layout {
-            navigationHighlighter.rearm()
+        let former = contentLayout
+        contentLayout = layout
+        guard let former, former != layout else {
+            return
+        }
+        navigationHighlighter.rearm()
+        hostSelectionPagesChanged()
+        // The shown pages can change with no page turn, so the host has to be told.
+        if selectsForHost {
+            onVisiblePageChanged()
         }
     }
 

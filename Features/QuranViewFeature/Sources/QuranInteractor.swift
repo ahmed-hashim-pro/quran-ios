@@ -724,10 +724,6 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         presenter?.hideBars()
     }
 
-    func contentViewDidChangeVisiblePage() {
-        presenter?.refreshBarScrollEdgeInteractions()
-    }
-
     #if QURAN_SYNC
     func onReadingBookmarkMenuTapped() {
         guard let firstPage = visiblePages.min() else {

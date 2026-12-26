@@ -15,6 +15,12 @@ extension QuranInteractor {
         deps.hostChrome != nil
     }
 
+    /// Also run when a new layout changes the shown pages under a host.
+    func contentViewDidChangeVisiblePage() {
+        presenter?.refreshBarScrollEdgeInteractions()
+        hostLink?.changed()
+    }
+
     /// Back as the reader's own button runs it: a lesson, auto turn or voice follow first, then the reader closes.
     func onBackTapped() {
         if teachUsesBack() || autoTurnUsesBack() || voiceFollowUsesBack() {

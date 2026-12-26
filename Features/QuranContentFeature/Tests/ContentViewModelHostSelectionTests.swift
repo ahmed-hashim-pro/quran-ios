@@ -7,6 +7,7 @@ import QuranImageFeature
 import QuranKit
 import QuranPagesFeature
 import QuranTextKit
+import UIKit
 import XCTest
 @testable import QuranContentFeature
 @testable import QuranTranslationFeature
@@ -157,6 +158,71 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
         XCTAssertNil(sut.hostSelectionPage)
     }
 
+    func testNarrowingToOnePageClearsASelectionOnThePageThatLeft() {
+        let sut = makeSUT(visible: [3, 4], hits: [], layout: .doublePage)
+        sut.selectsForHost = true
+        let selected = secondVerse(ofPage: 4)
+        sut.selectForHost(selected)
+        XCTAssertEqual(sut.hostSelection, selected)
+
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+
+        XCTAssertNil(sut.hostSelection)
+    }
+
+    func testNarrowingKeepsASelectionOnThePageThatStays() {
+        let sut = makeSUT(visible: [3, 4], hits: [], layout: .doublePage)
+        sut.selectsForHost = true
+        let selected = secondVerse(ofPage: 3)
+        sut.selectForHost(selected)
+
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+
+        XCTAssertEqual(sut.shownPages, [page(3)])
+        XCTAssertEqual(sut.hostSelection, selected)
+    }
+
+    func testWideningKeepsTheSelection() {
+        let sut = makeSUT(visible: [4], hits: [], layout: .singlePage)
+        sut.selectsForHost = true
+        let selected = secondVerse(ofPage: 4)
+        sut.selectForHost(selected)
+
+        sut.onPageContentAppear(pagingStrategy: .doublePage)
+
+        XCTAssertEqual(sut.shownPages, [page(3), page(4)])
+        XCTAssertEqual(sut.hostSelection, selected)
+    }
+
+    func testAChangedLayoutTellsTheHostsListenerOnce() {
+        let listener = ContentListenerSpy()
+        let sut = makeSUT(visible: [4], hits: [])
+        sut.selectsForHost = true
+        sut.listener = listener
+
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+        XCTAssertEqual(listener.pageChanges, 0)
+
+        sut.onPageContentAppear(pagingStrategy: .doublePage)
+        sut.onPageContentAppear(pagingStrategy: .doublePage)
+
+        XCTAssertEqual(listener.pageChanges, 1)
+    }
+
+    func testNarrowingWithoutTheHostChangesNoOverlay() {
+        let listener = ContentListenerSpy()
+        let sut = makeSUT(visible: [3, 4], hits: [], layout: .doublePage)
+        sut.listener = listener
+        sut.selectForHost(secondVerse(ofPage: 4))
+        let before = sut.overlays
+
+        sut.onPageContentAppear(pagingStrategy: .singlePage)
+
+        XCTAssertEqual(sut.overlays, before)
+        XCTAssertEqual(listener.pageChanges, 0)
+    }
+
     // MARK: Private
 
     /// Shemerly starts 2:16 at the foot of page 3, while its page table puts it on page 4.
@@ -177,6 +243,12 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
 
     private func firstVerse(ofPage number: Int, of quran: Quran = .hafsMadani1405) -> AyahNumber {
         page(number, of: quran).firstVerse
+    }
+
+    private func secondVerse(ofPage number: Int) -> AyahNumber {
+        let verse = firstVerse(ofPage: number).next!
+        XCTAssertEqual(verse.page, page(number))
+        return verse
     }
 
     private func placeInput(_ ayah: AyahNumber) -> QuranInput {
@@ -246,4 +318,23 @@ final class ContentViewModelHostSelectionTests: XCTestCase {
         sut.geometryActions = hits.enumerated().map { actions($0.offset, hitting: $0.element) }
         return sut
     }
+}
+
+@MainActor
+private final class ContentListenerSpy: ContentListener {
+    private(set) var pageChanges = 0
+
+    func userWillBeginDragScroll() {}
+
+    func contentViewDidChangeVisiblePage() {
+        pageChanges += 1
+    }
+
+    func presentAyahMenu(in sourceView: UIView, at point: CGPoint, verses: [AyahNumber]) {}
+
+    func pressUsed(on word: Word?, began: Bool) -> Bool {
+        false
+    }
+
+    func presentReadingBookmarkMenu(for page: Page, in sourceView: UIView, at rect: CGRect) {}
 }
