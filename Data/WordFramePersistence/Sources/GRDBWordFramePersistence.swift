@@ -14,26 +14,16 @@ import SQLitePersistence
 public struct GRDBWordFramePersistence: WordFramePersistence, AyahMarkerPersistence {
     // MARK: Lifecycle
 
-    init(db: DatabaseConnection) {
-        self.db = db
-    }
-
     public init(fileURL: URL) {
-        self.init(db: DatabaseConnection(url: fileURL))
+        db = DatabaseConnection(url: fileURL)
+        openingPagesAreBroken = OpeningPages.areBroken(in: fileURL)
     }
 
     // MARK: Public
 
     public func wordFrameCollectionForPage(_ page: Page) async throws -> [WordFrame] {
-        try await db.read { db in
-            let query = GRDBGlyph.filter(GRDBGlyph.Columns.page == page.pageNumber)
-
-            var frames = [WordFrame]()
-            for glyph in try GRDBGlyph.fetchAll(db, query) {
-                let frame = glyph.toWordFrame(quran: page.quran)
-                frames.append(frame)
-            }
-            return frames
+        try await db.read { [openingPagesAreBroken] db in
+            try Self.glyphs(page, mendsOpeningPages: openingPagesAreBroken, database: db).map { $0.toWordFrame(quran: page.quran) }
         }
     }
 
@@ -46,46 +36,63 @@ public struct GRDBWordFramePersistence: WordFramePersistence, AyahMarkerPersiste
     }
 
     public func ayahNumbers(_ page: Page) async throws -> [AyahNumberLocation] {
-        try await db.read { db in
+        try await db.read { [openingPagesAreBroken] db in
             if try db.tableExists(GRDBAyahMarker.databaseTableName) {
                 let query = GRDBAyahMarker.filter(GRDBAyahMarker.Columns.page == page.pageNumber)
                 let ayahMarkers = try GRDBAyahMarker.fetchAll(db, query)
                 return ayahMarkers.map { $0.toAyahNumberLocation(quran: page.quran) }
             }
 
-            return try Self.glyphAyahNumbers(page, database: db)
+            return try Self.glyphAyahNumbers(page, mendsOpeningPages: openingPagesAreBroken, database: db)
         }
     }
 
     /// Glyphs on each page, a word apiece plus each ayah's end marker: the measure of how much text a page holds.
     public func glyphCountsPerPage() async throws -> [Int: Int] {
-        try await db.read { db in
+        try await db.read { [openingPagesAreBroken] db in
             let rows = try Row.fetchAll(
                 db,
                 sql: "SELECT page_number, COUNT(*) FROM glyphs GROUP BY page_number"
             )
-            return Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, Int) in (row[0], row[1]) })
+            var counts = Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, Int) in (row[0], row[1]) })
+            if openingPagesAreBroken {
+                for (page, glyphs) in OpeningPages.glyphs where counts[page] == OpeningPages.publishedRows {
+                    counts[page] = glyphs.count
+                }
+            }
+            return counts
         }
     }
 
     /// Every ayah's glyphs on every page it is on, a word apiece plus its end marker, as My Stream's Android
     /// reads them for voice follow: an ayah running over two pages has a row for each.
     public func pageRows() async throws -> [(page: Int, sura: Int, ayah: Int, glyphs: Int)] {
-        try await db.read { db in
+        try await db.read { [openingPagesAreBroken] db in
             let rows = try Row.fetchAll(
                 db,
                 sql: "SELECT page_number, sura_number, ayah_number, COUNT(*) FROM glyphs GROUP BY 1, 2, 3"
             )
-            return rows.map { row in (page: row[0], sura: row[1], ayah: row[2], glyphs: row[3]) }
+            var pageRows: [(page: Int, sura: Int, ayah: Int, glyphs: Int)] = rows.map { ($0[0], $0[1], $0[2], $0[3]) }
+            guard openingPagesAreBroken else {
+                return pageRows
+            }
+            for (page, glyphs) in OpeningPages.glyphs
+                where pageRows.filter({ $0.page == page }).map(\.glyphs).reduce(0, +) == OpeningPages.publishedRows
+            {
+                pageRows.removeAll { $0.page == page }
+                for (ayah, words) in Dictionary(grouping: glyphs, by: { [$0.sura, $0.ayah] }) {
+                    pageRows.append((page: page, sura: ayah[0], ayah: ayah[1], glyphs: words.count))
+                }
+            }
+            return pageRows
         }
     }
 
     // MARK: Internal
 
     /// The existing glyph fallback, exposed internally for resource integration checks.
-    static func glyphAyahNumbers(_ page: Page, database db: Database) throws -> [AyahNumberLocation] {
-        let query = GRDBGlyph.filter(GRDBGlyph.Columns.page == page.pageNumber)
-        let glyphs = try GRDBGlyph.fetchAll(db, query)
+    static func glyphAyahNumbers(_ page: Page, mendsOpeningPages: Bool, database db: Database) throws -> [AyahNumberLocation] {
+        let glyphs = try glyphs(page, mendsOpeningPages: mendsOpeningPages, database: db)
         let finalGlyphs = Dictionary(grouping: glyphs) { glyph in
             AyahNumber(quran: page.quran, sura: glyph.sura, ayah: glyph.ayah)!
         }
@@ -102,9 +109,21 @@ public struct GRDBWordFramePersistence: WordFramePersistence, AyahMarkerPersiste
     }
 
     let db: DatabaseConnection
+
+    // MARK: Private
+
+    private let openingPagesAreBroken: Bool
+
+    private static func glyphs(_ page: Page, mendsOpeningPages: Bool, database db: Database) throws -> [GRDBGlyph] {
+        let glyphs = try GRDBGlyph.fetchAll(db, GRDBGlyph.filter(GRDBGlyph.Columns.page == page.pageNumber))
+        guard mendsOpeningPages, glyphs.count == OpeningPages.publishedRows else {
+            return glyphs
+        }
+        return OpeningPages.glyphs[page.pageNumber] ?? glyphs
+    }
 }
 
-private struct GRDBGlyph: Decodable, FetchableRecord, TableRecord {
+struct GRDBGlyph: Decodable, FetchableRecord, TableRecord {
     enum CodingKeys: String, CodingKey {
         case id = "glyph_id"
         case page = "page_number"
