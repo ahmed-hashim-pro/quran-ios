@@ -209,6 +209,8 @@ final class LocalizationCatalogTests: XCTestCase {
         "share_ayah_card",
         "teach_menu",
         "voice_follow_button",
+        "voice_follow_pill_tajweed",
+        "voice_follow_pill_tajweed_description",
         "voice_follow_settings_menu",
     ]
 

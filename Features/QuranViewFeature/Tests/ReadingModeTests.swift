@@ -1,4 +1,7 @@
 import NoorUI
+import QuranText
+import QuranTextKit
+import SwiftUI
 import XCTest
 @testable import QuranViewFeature
 
@@ -10,6 +13,8 @@ final class ReadingModeTests: XCTestCase {
         super.setUp()
         savedStyle = theme.themeStyle
         savedAppearance = theme.appearanceMode
+        savedMode = QuranContentStatePreferences.shared.quranMode
+        QuranContentStatePreferences.shared.quranMode = .arabic
         savedDefaults = keys.map { UserDefaults.standard.object(forKey: $0) }
     }
 
@@ -17,6 +22,7 @@ final class ReadingModeTests: XCTestCase {
         // Through the service first, so the windows take their style back too.
         theme.themeStyle = savedStyle
         theme.appearanceMode = savedAppearance
+        QuranContentStatePreferences.shared.quranMode = savedMode
         for (key, value) in zip(keys, savedDefaults) {
             if let value {
                 UserDefaults.standard.set(value, forKey: key)
@@ -114,13 +120,49 @@ final class ReadingModeTests: XCTestCase {
         XCTAssertEqual(sut.themeStyle, .calm)
     }
 
+    // MARK: Buttons
+
+    func test_autoTurnKeepsItsLabelWhereThereIsNoTajweedButton() {
+        XCTAssertTrue(bar(voiceFollow: false).labelsAutoTurn)
+        XCTAssertFalse(bar(voiceFollow: true).labelsAutoTurn)
+    }
+
+    func test_everyControlFitsASmallPhone() {
+        for (fit, width) in [(ReadingModeBarFit.compact, 375), (.tight, 320)] {
+            let controls = ReadingModeControls(viewModel: bar(voiceFollow: true), fit: fit).fixedSize()
+            let size = UIHostingController(rootView: controls).sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity))
+
+            XCTAssertLessThanOrEqual(size.width, CGFloat(width) - 2 * ReadingModeBar.sidePadding, "\(fit)")
+            XCTAssertGreaterThan(size.width, 0)
+        }
+    }
+
     // MARK: Private
+
+    private func bar(voiceFollow: Bool) -> ReadingModeBarViewModel {
+        let autoTurn = AutoTurnController(host: AutoTurnHost(
+            visiblePages: { [3] },
+            turnToNextPage: { true },
+            setChromeVisible: { _ in },
+            isRecitationPlaying: { false },
+            loadWordsPerPage: { nil },
+            scrollPage: { _ in },
+            showMessage: { _ in },
+            presentSheet: { _ in }
+        ), settings: AutoTurnSettings())
+        return ReadingModeBarViewModel(
+            themeService: theme,
+            autoTurn: autoTurn,
+            voiceFollow: ReadingModeBarVoiceFollow(isAvailable: { voiceFollow }, tapped: {})
+        )
+    }
 
     private let theme = ThemeService.shared
     private let keys = ["theme", "themeStyle"]
     private var savedDefaults: [Any?] = []
     private var savedStyle = ThemeStyle.paper
     private var savedAppearance = AppearanceMode.auto
+    private var savedMode = QuranMode.arabic
 
     /// Back to the defaults through the service, then without the saved keys, as on a fresh install.
     private func removeSavedTheme() {

@@ -370,5 +370,7 @@ Quran permission?";
 "undo" = "Undo";
 "update_available" = "Update Available";
 "voice_follow_button" = "Follow my recitation";
+"voice_follow_pill_tajweed" = "Tajweed";
+"voice_follow_pill_tajweed_description" = "Tajweed: follow my recitation";
 "voice_follow_settings_menu" = "Voice follow settings";
 "warning" = "Warning";

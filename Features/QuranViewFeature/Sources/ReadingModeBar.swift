@@ -77,6 +77,11 @@ final class ReadingModeBarViewModel: ObservableObject {
         quranMode == .arabic && voiceFollow?.isAvailable() == true
     }
 
+    /// Beside the Tajweed button auto turn is its icon alone, as on Android.
+    var labelsAutoTurn: Bool {
+        !showsVoiceFollow
+    }
+
     func startVoiceFollow() {
         logger.info("Reading mode bar: voice follow tapped")
         voiceFollow?.tapped()
@@ -106,16 +111,86 @@ final class ReadingModeBarViewModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
 }
 
-/// My Stream's Android reading bar between the page and the audio bar: Day, Sepia and Night, then Auto turn. It
-/// takes the reader's system bar colours rather than Android's navy, and comes and goes with the other bars.
+/// My Stream's Android reading bar between the page and the audio bar: Day, Sepia and Night, then the Tajweed button
+/// and Auto turn. It takes the reader's system bar colours rather than Android's navy, and comes and goes with the
+/// other bars.
 struct ReadingModeBar: View {
     // MARK: Internal
+
+    static let sidePadding = 8.0
 
     @ObservedObject var viewModel: ReadingModeBarViewModel
 
     var body: some View {
+        controls
+            .padding(.vertical, barPadding)
+            .padding(.horizontal, Self.sidePadding)
+            .frame(maxWidth: .infinity)
+            .frame(maxWidth: maxWidth)
+            .readerBarBackground()
+    }
+
+    // MARK: Private
+
+    @ScaledMetric private var barPadding = 6.0
+    @ScaledMetric private var maxWidth = 500.0
+
+    @ViewBuilder private var controls: some View {
+        if #available(iOS 16.0, *) {
+            ViewThatFits(in: .horizontal) {
+                ReadingModeControls(viewModel: viewModel, fit: .roomy)
+                ReadingModeControls(viewModel: viewModel, fit: .compact)
+                ReadingModeControls(viewModel: viewModel, fit: .tight)
+            }
+        } else {
+            ReadingModeControls(viewModel: viewModel, fit: UIScreen.main.bounds.width < 375 ? .tight : .compact)
+        }
+    }
+}
+
+/// How closely the bar's controls sit. As on Android the paddings give way before the text, which shrinks only
+/// where the tightest is still too wide.
+enum ReadingModeBarFit {
+    case roomy
+    case compact
+    case tight
+
+    // MARK: Internal
+
+    var chipPadding: Double {
+        switch self {
+        case .roomy: 16
+        case .compact: 12
+        case .tight: 6
+        }
+    }
+
+    var gap: Double {
+        switch self {
+        case .roomy: 10
+        case .compact: 8
+        case .tight: 6
+        }
+    }
+
+    var pillPadding: Double {
+        self == .tight ? 8 : 12
+    }
+
+    var iconGap: Double {
+        self == .tight ? 4 : 6
+    }
+}
+
+struct ReadingModeControls: View {
+    // MARK: Internal
+
+    @ObservedObject var viewModel: ReadingModeBarViewModel
+    let fit: ReadingModeBarFit
+
+    var body: some View {
         let selected = ReadingMode(themeStyle: viewModel.themeStyle, isDark: colorScheme == .dark)
-        HStack(spacing: groupSpacing) {
+        HStack(spacing: fit.gap * unit) {
             HStack(spacing: 4) {
                 ForEach(ReadingMode.allCases, id: \.self) { mode in
                     chip(mode, isSelected: mode == selected)
@@ -123,68 +198,61 @@ struct ReadingModeBar: View {
             }
             .padding(.horizontal, chipGroupPadding)
             .background(Color.tertiarySystemFill, in: Capsule())
-            // The chips keep their size on a narrow phone; Auto turn's label gives way first.
-            .layoutPriority(1)
 
+            if viewModel.showsVoiceFollow {
+                tajweedButton
+            }
             if viewModel.showsAutoTurn {
                 autoTurnButton
             }
-            if viewModel.showsVoiceFollow {
-                voiceFollowButton
-            }
         }
-        .padding(.vertical, barPadding)
-        .frame(maxWidth: .infinity)
-        .frame(maxWidth: maxWidth)
-        .readerBarBackground()
     }
 
     // MARK: Private
 
     @Environment(\.colorScheme) private var colorScheme
+    /// One point at the reader's text size.
+    @ScaledMetric private var unit = 1.0
     @ScaledMetric private var chipHeight = 34.0
-    @ScaledMetric private var chipPadding = 16.0
     @ScaledMetric private var chipGroupPadding = 4.0
-    @ScaledMetric private var groupSpacing = 10.0
-    @ScaledMetric private var barPadding = 6.0
     @ScaledMetric private var buttonHeight = 44.0
-    @ScaledMetric private var maxWidth = 500.0
 
     /// A tap starts at once once a speed is chosen, a long press opens the speed sheet, as on Android.
     private var autoTurnButton: some View {
-        HStack(spacing: 6) {
-            NoorSystemImage.autoTurn.image
-                .foregroundStyle(Color.accentColor)
-            Text(lAndroid("auto_turn_button"))
-                .font(.footnote.weight(.bold))
-                .lineLimit(1)
-                // with the mic beside it on a narrow phone, the label shrinks a little before it is cut
-                .minimumScaleFactor(0.8)
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: buttonHeight)
-        .background(Color.tertiarySystemFill, in: Capsule())
-        .contentShape(Capsule())
-        .onTapGesture { viewModel.startAutoTurn() }
-        .onLongPressGesture { viewModel.changeAutoTurnSpeed() }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(lAndroid("auto_turn_button"))
-        .accessibilityAction { viewModel.startAutoTurn() }
-        .accessibilityAction(named: lAndroid("auto_turn_change_speed")) { viewModel.changeAutoTurnSpeed() }
+        pill(.autoTurn, label: viewModel.labelsAutoTurn ? lAndroid("auto_turn_button") : nil)
+            .onTapGesture { viewModel.startAutoTurn() }
+            .onLongPressGesture { viewModel.changeAutoTurnSpeed() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(lAndroid(viewModel.labelsAutoTurn ? "auto_turn_button" : "auto_turn_menu"))
+            .accessibilityAction { viewModel.startAutoTurn() }
+            .accessibilityAction(named: lAndroid("auto_turn_change_speed")) { viewModel.changeAutoTurnSpeed() }
     }
 
-    /// Icon only, as on Android.
-    private var voiceFollowButton: some View {
+    /// Android says Recite here on phones that cannot run the tajweed check; every iPhone and Mac that follows can.
+    private var tajweedButton: some View {
         Button(action: viewModel.startVoiceFollow) {
-            NoorSystemImage.mic.image
-                .foregroundStyle(Color.accentColor)
-                .frame(width: buttonHeight, height: buttonHeight)
-                .background(Color.tertiarySystemFill, in: Circle())
-                .contentShape(Circle())
+            pill(.mic, label: lAndroid("voice_follow_pill_tajweed"))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(lAndroid("voice_follow_button"))
+        .accessibilityLabel(lAndroid("voice_follow_pill_tajweed_description"))
+    }
+
+    private func pill(_ icon: NoorSystemImage, label: String?) -> some View {
+        HStack(spacing: fit.iconGap * unit) {
+            icon.image
+                .foregroundStyle(Color.accentColor)
+            if let label {
+                Text(label)
+                    .font(.footnote.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+        }
+        .padding(.horizontal, label == nil ? 0 : fit.pillPadding * unit)
+        .frame(minWidth: buttonHeight, minHeight: buttonHeight)
+        .background(Color.tertiarySystemFill, in: Capsule())
+        .contentShape(Capsule())
     }
 
     private func chip(_ mode: ReadingMode, isSelected: Bool) -> some View {
@@ -194,8 +262,9 @@ struct ReadingModeBar: View {
             Text(mode.title)
                 .font(.footnote.weight(.bold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(isSelected ? Color.onAccent : Color.secondary)
-                .padding(.horizontal, chipPadding)
+                .padding(.horizontal, fit.chipPadding * unit)
                 .frame(minHeight: chipHeight)
                 .background(isSelected ? Color.accentColor : Color.clear, in: Capsule())
                 // Inside the label, so the group's whole height takes the tap.

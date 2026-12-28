@@ -332,5 +332,7 @@
 "undo" = "تراجع";
 "update_available" = "هناك تحديثات";
 "voice_follow_button" = "تابِع تلاوتي";
+"voice_follow_pill_tajweed" = "تجويد";
+"voice_follow_pill_tajweed_description" = "تجويد: تابِع تلاوتي";
 "voice_follow_settings_menu" = "إعدادات متابعة التلاوة";
 "warning" = "تحذير";
