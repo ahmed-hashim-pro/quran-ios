@@ -116,9 +116,19 @@ public actor ReadingResourcesService {
         try await task.value
     }
 
-    /// Whether `prepare` is at work on the reading, waiting to try again included.
-    public func isPreparing(_ reading: Reading) -> Bool {
-        preparing[reading] != nil
+    /// Whether the reading is on its way: `prepare` is at work or waiting to try again, or a download from the
+    /// app's last run goes on or has ended, which `prepare` then finishes.
+    public func isPreparing(_ reading: Reading) async -> Bool {
+        if preparing[reading] != nil {
+            return true
+        }
+        guard let resource = remoteResources?.resource(for: reading), !resource.hasSuccessFile(fileSystem: fileManager) else {
+            return false
+        }
+        if fileManager.fileExists(at: resource.zipFile) {
+            return true
+        }
+        return await downloader.isDownloading(reading)
     }
 
     /// Stops a download that `prepare` started, for everyone waiting for it.
@@ -158,6 +168,10 @@ public actor ReadingResourcesService {
     private let removeOtherReadings: Bool
 
     private func downloadAndUnzip(_ reading: Reading, _ remoteResource: RemoteResource) async throws {
+        // A whole file is there when its download ended with the app closed.
+        if fileManager.fileExists(at: remoteResource.zipFile), (try? unzipFileIfNeeded(remoteResource)) != nil {
+            return
+        }
         removeDownloadedResource(for: reading, keepingResumeData: true)
         var delays = prepareRetryDelays[...]
         while true {

@@ -321,6 +321,45 @@ final class ReadingResourcesServiceTests: XCTestCase {
         XCTAssertTrue(remoteResource.hasSuccessFile(fileSystem: fileManager))
     }
 
+    func test_prepareUnzipsADownloadThatEndedWhileTheAppWasClosed() async throws {
+        let reading = Reading.shemerly
+        let remoteResource = try XCTUnwrap(remoteResources.resource(for: reading))
+        fileManager.files = [remoteResource.zipFile.url]
+        await AsyncAssertEqual(await service.isPreparing(reading), true)
+
+        try await service.prepare(reading) { _ in }
+
+        XCTAssertEqual(session.downloads.count, 0)
+        XCTAssertEqual(zipper.unzippedFiles, [remoteResource.zipFile.url])
+        XCTAssertTrue(remoteResource.hasSuccessFile(fileSystem: fileManager))
+        await AsyncAssertEqual(await service.isPreparing(reading), false)
+    }
+
+    func test_prepareDownloadsAgainWhenTheFileFromBeforeIsBroken() async throws {
+        let reading = Reading.shemerly
+        let remoteResource = try XCTUnwrap(remoteResources.resource(for: reading))
+        fileManager.files = [remoteResource.zipFile.url]
+        zipper.failures = [CocoaError(.fileReadCorruptFile)]
+
+        let preparing = Task { try await service.prepare(reading) { _ in } }
+        let download = try await runningDownload(initial: false)
+        fileManager.files.insert(downloadURL)
+        await session.completeDownloadTask(download, location: downloadURL, totalBytes: 100, progressLoops: 1)
+        try await preparing.value
+        XCTAssertTrue(remoteResource.hasSuccessFile(fileSystem: fileManager))
+    }
+
+    func test_aDownloadCarriedOverFromTheLastRunCountsAsPreparing() async throws {
+        let reading = Reading.shemerly
+        let remoteResource = try XCTUnwrap(remoteResources.resource(for: reading))
+        await AsyncAssertEqual(await service.isPreparing(reading), false)
+        let request = DownloadRequest(url: remoteResource.url, destination: remoteResource.zipFile)
+        let carriedOver = try await downloader.download(DownloadBatchRequest(requests: [request]))
+        _ = try await runningDownload(initial: false)
+        await AsyncAssertEqual(await service.isPreparing(reading), true)
+        await downloader.cancel(downloads: [carriedOver])
+    }
+
     func test_downloadUpgrade() async throws {
         // Given
         let reading = Reading.hafs_1440

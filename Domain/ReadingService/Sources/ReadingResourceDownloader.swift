@@ -71,6 +71,13 @@ struct ReadingResourceDownloader {
         }
     }
 
+    func isDownloading(_ reading: Reading) async -> Bool {
+        guard let resource = remoteResources?.resource(for: reading) else {
+            return false
+        }
+        return await runningReadings().contains { resource.matches($0) }
+    }
+
     // MARK: Private
 
     private func runningReadings() async -> [DownloadBatchResponse] {
