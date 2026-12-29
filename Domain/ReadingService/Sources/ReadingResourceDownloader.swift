@@ -66,9 +66,8 @@ struct ReadingResourceDownloader {
         guard let resource = remoteResources?.resource(for: reading) else {
             return
         }
-        for runningReading in await runningReadings() where resource.matches(runningReading) {
-            await runningReading.cancel()
-        }
+        // Through the downloader, which forgets them at once: a new download must not join one just cancelled.
+        await downloader.cancel(downloads: await runningReadings().filter { resource.matches($0) })
     }
 
     func isDownloading(_ reading: Reading) async -> Bool {

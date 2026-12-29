@@ -303,6 +303,22 @@ final class ReadingResourcesServiceTests: XCTestCase {
         XCTAssertEqual(session.downloads.count, 1)
     }
 
+    func test_preparingAgainRightAfterCancellingStartsANewDownload() async throws {
+        for round in 1 ... 20 {
+            let first = Task { try await service.prepare(.shemerly) { _ in } }
+            _ = try await runningDownload(initial: false)
+            await service.cancelPreparing(.shemerly)
+            let second = Task { try await service.prepare(.shemerly) { _ in } }
+            let started = await waitForDownloads(round * 2, in: session).count
+            XCTAssertEqual(started, round * 2)
+            try? await first.value
+            await service.cancelPreparing(.shemerly)
+            try? await second.value
+            guard started == round * 2 else { return }
+            _ = try await runningDownload(initial: false)
+        }
+    }
+
     func test_prepareFromTwoScreensUnzipsOnceAndTellsBoth() async throws {
         let reading = Reading.shemerly
         let remoteResource = try XCTUnwrap(remoteResources.resource(for: reading))
