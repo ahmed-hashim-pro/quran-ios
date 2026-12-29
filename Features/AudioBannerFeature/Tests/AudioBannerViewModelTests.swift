@@ -402,6 +402,42 @@ final class AudioBannerViewModelTests: XCTestCase {
         XCTAssertEqual(sut.bannerState, .readyToPlay)
     }
 
+    // MARK: - A stream that cannot load
+
+    func test_aStreamThatCannotLoad_saysThereIsNoConnection() async throws {
+        let sut = try await streaming { $0.playFromBanner() }
+
+        sut.player.fail(playing: remoteFile)
+
+        XCTAssertEqual(sut.viewModel.error?.localizedDescription, NetworkError.notConnectedToInternet.localizedDescription)
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
+    }
+
+    func test_aHostStreamThatCannotLoad_tellsTheHostAndSaysSoOnce() async throws {
+        var events: [AudioBannerHostEvent] = []
+        let ayah = quran.suras[1].verses[1]
+        let sut = try await streaming { $0.playForHost(from: ayah, to: ayah, verseRuns: 1) { events.append($0) } }
+
+        sut.player.fail(playing: remoteFile)
+
+        XCTAssertEqual(events, [.stopped])
+        XCTAssertNotNil(sut.viewModel.error)
+    }
+
+    func test_aTeacherStreamThatCannotLoad_isLeftToTheLesson() async throws {
+        var events: [AudioBannerLessonEvent] = []
+        let ayah = quran.suras[1].verses[1]
+        let reciter = Reciter.gappedReciter
+        let sut = try await streaming {
+            $0.playForTeacher(reciterPath: reciter.directory, from: ayah, to: ayah, times: 1) { events.append($0) }
+        }
+
+        sut.player.fail(playing: remoteFile)
+
+        XCTAssertEqual(events, [.playFailed])
+        XCTAssertNil(sut.viewModel.error)
+    }
+
     // MARK: - The timing database of a streamed gapless reciter
 
     func test_cancellingTheDatabaseDownload_playsNothingAndShowsNoError() async throws {
@@ -427,6 +463,16 @@ final class AudioBannerViewModelTests: XCTestCase {
     }
 
     // MARK: Private
+
+    private var remoteFile: URL { URL(validURL: "https://example.com/002002.mp3") }
+
+    private func streaming(_ play: (AudioBannerViewModel) -> Void) async throws -> AudioBannerHarness {
+        AudioPreferences.shared.streamingEnabled = true
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        play(sut.viewModel)
+        try await eventually { sut.player.request != nil }
+        return sut
+    }
 
     private func downloadingDatabase() async throws -> AudioBannerHarness {
         AudioPreferences.shared.streamingEnabled = true

@@ -14,6 +14,7 @@ import Combine
 import Crashing
 import Foundation
 import Localization
+import NetworkSupport
 import NoorUI
 import QueuePlayer
 import QuranAudio
@@ -353,6 +354,8 @@ public final class AudioBannerViewModel: ObservableObject {
     @Published private var shownReciterName: String?
     /// The play under way is a lesson's teacher: the toasts about it would only crowd the lesson's own card.
     private var playsForTeacher = false
+    /// The player was last given remote files.
+    private var playsStreaming = false
 
     private let analytics: AnalyticsLibrary
     private let reciterRetreiver: ReciterDataRetriever
@@ -604,6 +607,7 @@ public final class AudioBannerViewModel: ObservableObject {
                     return
                 }
 
+                playsStreaming = streaming
                 let played = try await audioPlayer.play(
                     reciter: reciter,
                     rate: playbackRate,
@@ -806,11 +810,15 @@ public final class AudioBannerViewModel: ObservableObject {
         host.end(whileDownloading ? .downloadFailed : .playFailed)
     }
 
-    /// A file could not be played, and was deleted if it was local. Nothing is shown: the next play downloads it again.
+    /// A file could not be played. A local one was deleted, so the next play downloads it again, and nothing is shown.
+    /// A stream that fails is said here, except for a lesson, whose card says it.
     private func playerFailed() {
         logger.error("AudioBanner: a file could not be played")
         playbackEnded()
         host.end(.playFailed)
+        if playsStreaming, !playsForTeacher {
+            error = NetworkError.notConnectedToInternet
+        }
     }
 
     private func audioMessage(_ format: String, audioRange: AudioRange) -> MultipartText {
