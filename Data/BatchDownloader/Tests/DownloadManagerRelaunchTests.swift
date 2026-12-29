@@ -8,6 +8,7 @@
 import BatchDownloaderFake
 import NetworkSupport
 import NetworkSupportFake
+import SystemDependenciesFake
 import Utilities
 import XCTest
 @testable import BatchDownloader
@@ -139,7 +140,8 @@ final class DownloadManagerRelaunchTests: XCTestCase {
                 persistence.sessionEvents.withCriticalRegion { $0 = Task { await sessionEvents(session, delegate) } }
                 return session
             },
-            persistence: persistence
+            persistence: persistence,
+            connection: NetworkConnectionFake()
         )
         await downloader.start()
         session = createdSession.withCriticalRegion { $0 }

@@ -5,9 +5,10 @@
 import Foundation
 import Network
 
-/// The network the device uses now, which quran_android checks before downloading audio.
+/// The network the device uses now, which quran_android checks before downloading.
 public protocol NetworkConnection: Sendable {
     func isOnWiFi() async -> Bool
+    func isConnected() async -> Bool
 }
 
 /// Watches the network from creation, so the answer is current by the time anyone asks.
@@ -31,6 +32,11 @@ public final class DefaultNetworkConnection: NetworkConnection, @unchecked Senda
     public func isOnWiFi() async -> Bool {
         let path = await currentPath()
         return path.status == .satisfied && path.usesInterfaceType(.wifi)
+    }
+
+    /// False only when there is no network at all: one that still has to connect may answer.
+    public func isConnected() async -> Bool {
+        await currentPath().status != .unsatisfied
     }
 
     // MARK: Private

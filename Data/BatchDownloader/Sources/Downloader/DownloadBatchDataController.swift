@@ -36,9 +36,10 @@ struct SingleTaskResponse {
 actor DownloadBatchDataController {
     // MARK: Lifecycle
 
-    init(maxSimultaneousDownloads: Int, persistence: DownloadsPersistence) {
+    init(maxSimultaneousDownloads: Int, persistence: DownloadsPersistence, onFailure: DownloadFailureHandler? = nil) {
         self.maxSimultaneousDownloads = maxSimultaneousDownloads
         self.persistence = persistence
+        self.onFailure = onFailure
     }
 
     // MARK: Internal
@@ -128,6 +129,7 @@ actor DownloadBatchDataController {
 
     private let maxSimultaneousDownloads: Int
     private let persistence: DownloadsPersistence
+    private let onFailure: DownloadFailureHandler?
     private weak var session: NetworkSession?
 
     private var batches: Set<DownloadBatchResponse> = []
@@ -144,12 +146,15 @@ actor DownloadBatchDataController {
         }
     }
 
-    private static func completeBatch(_ response: DownloadBatchResponse) async {
+    private static func completeBatch(_ response: DownloadBatchResponse, onFailure: DownloadFailureHandler?) async {
         do {
             // Wait until sequence completes
             for try await _ in response.progress { }
         } catch {
             logger.error("Batch \(response.batchId) failed to download with error: \(error)")
+            if !(error is CancellationError) {
+                onFailure?(response, error)
+            }
         }
     }
 
@@ -165,8 +170,8 @@ actor DownloadBatchDataController {
         let response = await DownloadBatchResponse(batch: batch)
         batches.insert(response)
 
-        Task { [weak self] in
-            await Self.completeBatch(response)
+        Task { [weak self, onFailure] in
+            await Self.completeBatch(response, onFailure: onFailure)
             guard let self else {
                 return
             }

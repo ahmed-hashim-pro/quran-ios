@@ -13,4 +13,16 @@ final class DefaultNetworkConnectionTests: XCTestCase {
 
         await fulfillment(of: [answered], timeout: 5)
     }
+
+    func test_isConnected_answersARightAwayQuestionOnceTheFirstPathArrives() async {
+        let connection = DefaultNetworkConnection()
+        let answered = expectation(description: "Answered")
+
+        Task {
+            _ = await connection.isConnected()
+            answered.fulfill()
+        }
+
+        await fulfillment(of: [answered], timeout: 5)
+    }
 }

@@ -10,6 +10,7 @@ import Foundation
 import NetworkSupportFake
 import SQLitePersistence
 import SystemDependencies
+import SystemDependenciesFake
 import Utilities
 import XCTest
 @testable import BatchDownloader
@@ -37,7 +38,12 @@ public final class BatchDownloaderTestContext: Sendable {
 
     public let downloadsURL: RelativeFilePath
 
-    public func makeDownloader(downloads: [SessionTask] = [], fileManager: FileSystem = DefaultFileSystem()) async -> (DownloadManager, NetworkSessionFake) {
+    public func makeDownloader(
+        downloads: [SessionTask] = [],
+        fileManager: FileSystem = DefaultFileSystem(),
+        connection: NetworkConnection = NetworkConnectionFake(),
+        onFailure: DownloadFailureHandler? = nil
+    ) async -> (DownloadManager, NetworkSessionFake) {
         let persistence = makeDownloadsPersistence()
         actor SessionActor {
             var session: NetworkSessionFake!
@@ -58,7 +64,9 @@ public final class BatchDownloaderTestContext: Sendable {
                 return session
             },
             persistence: persistence,
-            fileManager: fileManager
+            connection: connection,
+            fileManager: fileManager,
+            onFailure: onFailure
         )
         await downloader.start()
         await sessionActor.channel.next()
@@ -74,6 +82,7 @@ public final class BatchDownloaderTestContext: Sendable {
                 return session
             },
             persistence: persistence,
+            connection: NetworkConnectionFake(),
             fileManager: fileManager
         )
         return downloader

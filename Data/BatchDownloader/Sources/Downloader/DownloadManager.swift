@@ -23,6 +23,9 @@ import NetworkSupport
 import SystemDependencies
 import VLogging
 
+/// Hears of a batch that failed, whether or not a screen still follows it, as quran_android notifies of each. Not of a cancelled one.
+public typealias DownloadFailureHandler = @Sendable (DownloadBatchResponse, Error) -> Void
+
 public final class DownloadManager: Sendable {
     typealias SessionFactory = @Sendable (NetworkSessionDelegate, OperationQueue) -> NetworkSession
 
@@ -31,7 +34,8 @@ public final class DownloadManager: Sendable {
     public convenience init(
         maxSimultaneousDownloads: Int,
         configuration: URLSessionConfiguration,
-        downloadsURL: URL
+        downloadsURL: URL,
+        onFailure: DownloadFailureHandler? = nil
     ) {
         self.init(
             maxSimultaneousDownloads: maxSimultaneousDownloads,
@@ -42,7 +46,9 @@ public final class DownloadManager: Sendable {
                     delegateQueue: $1
                 )
             },
-            persistence: GRDBDownloadsPersistence(fileURL: downloadsURL)
+            persistence: GRDBDownloadsPersistence(fileURL: downloadsURL),
+            connection: DefaultNetworkConnection(),
+            onFailure: onFailure
         )
     }
 
@@ -50,14 +56,18 @@ public final class DownloadManager: Sendable {
         maxSimultaneousDownloads: Int,
         sessionFactory: @escaping SessionFactory,
         persistence: DownloadsPersistence,
-        fileManager: FileSystem = DefaultFileSystem()
+        connection: NetworkConnection,
+        fileManager: FileSystem = DefaultFileSystem(),
+        onFailure: DownloadFailureHandler? = nil
     ) {
         let dataController = DownloadBatchDataController(
             maxSimultaneousDownloads: maxSimultaneousDownloads,
-            persistence: persistence
+            persistence: persistence,
+            onFailure: onFailure
         )
         self.dataController = dataController
         self.sessionFactory = sessionFactory
+        self.connection = connection
         handler = DownloadSessionDelegate(dataController: dataController, fileManager: fileManager)
     }
 
@@ -86,8 +96,12 @@ public final class DownloadManager: Sendable {
         return downloads
     }
 
+    /// Throws at once with no connection, as quran_android does: a background session would wait for one and say nothing.
     public func download(_ batch: DownloadBatchRequest) async throws -> DownloadBatchResponse {
         logger.debug("Requested to download \(batch.requests.map(\.url.absoluteString))")
+        if !batch.requests.isEmpty, await !connection.isConnected() {
+            throw NetworkError.notConnectedToInternet
+        }
         let result = try await dataController.download(batch)
         return result
     }
@@ -102,6 +116,7 @@ public final class DownloadManager: Sendable {
     // MARK: Private
 
     private let sessionFactory: SessionFactory
+    private let connection: NetworkConnection
     private nonisolated(unsafe) var session: NetworkSession?
     private let handler: DownloadSessionDelegate
     private let dataController: DownloadBatchDataController

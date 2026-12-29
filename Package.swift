@@ -375,6 +375,7 @@ private func dataTargets() -> [[Target]] {
             "SystemDependencies",
         ], testDependencies: [
             "BatchDownloaderFake",
+            "SystemDependenciesFake",
             .product(name: "AsyncAlgorithms", package: "swift-async-algorithms"),
         ]),
 
@@ -382,6 +383,7 @@ private func dataTargets() -> [[Target]] {
             "BatchDownloader",
             "NetworkSupportFake",
             "SQLitePersistence",
+            "SystemDependenciesFake",
         ]),
 
         // MARK: - Quran.com OAuth

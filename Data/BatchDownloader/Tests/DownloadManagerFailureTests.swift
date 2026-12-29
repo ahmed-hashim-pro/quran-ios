@@ -9,6 +9,7 @@ import AsyncUtilitiesForTesting
 import BatchDownloaderFake
 import NetworkSupport
 import NetworkSupportFake
+import SystemDependenciesFake
 import Utilities
 import XCTest
 @testable import BatchDownloader
@@ -31,6 +32,60 @@ final class DownloadManagerFailureTests: XCTestCase {
         session = nil
         request1 = nil
         testContext = nil
+    }
+
+    func testDownloadWithNoConnectionFailsAtOnce() async throws {
+        let connection = NetworkConnectionFake(connected: false)
+        (downloader, session) = await testContext.makeDownloader(connection: connection)
+        let batch = DownloadBatchRequest(requests: [request1])
+
+        do {
+            _ = try await downloader.download(batch)
+            XCTFail("Expected the download to be refused")
+        } catch NetworkError.notConnectedToInternet { }
+        let waiting = await downloader.getOnGoingDownloads()
+        XCTAssertEqual(waiting.count, 0)
+
+        connection.connected = true
+        _ = try await downloader.download(batch)
+        let running = await downloader.getOnGoingDownloads()
+        XCTAssertEqual(running.count, 1)
+    }
+
+    func testDownloadWithNothingToFetchNeedsNoConnection() async throws {
+        (downloader, session) = await testContext.makeDownloader(connection: NetworkConnectionFake(connected: false))
+
+        let response = try await downloader.download(DownloadBatchRequest(requests: []))
+
+        for try await _ in response.progress { }
+    }
+
+    func testFailureIsToldWithNobodyFollowingTheBatch() async throws {
+        let told = expectation(description: "Told of the failure")
+        let failed = ManagedCriticalState<[DownloadRequest]>([])
+        (downloader, session) = await testContext.makeDownloader(onFailure: { batch, _ in
+            failed.withCriticalRegion { $0 = batch.requests }
+            told.fulfill()
+        })
+        let response = try await downloader.download(DownloadBatchRequest(requests: [request1]))
+        let details = await response.details(of: request1)
+
+        session?.failDownloadTask(try XCTUnwrap(details.task as? SessionTask), error: URLError(.networkConnectionLost))
+
+        await fulfillment(of: [told], timeout: 5)
+        XCTAssertEqual(failed.withCriticalRegion { $0 }, [request1])
+    }
+
+    func testCancelledDownloadIsNotToldAsAFailure() async throws {
+        let told = expectation(description: "Told of a failure")
+        told.isInverted = true
+        (downloader, session) = await testContext.makeDownloader(onFailure: { _, _ in told.fulfill() })
+        let response = try await downloader.download(DownloadBatchRequest(requests: [request1]))
+
+        await downloader.cancel(downloads: [response])
+        _ = await thrownError(response.progress)
+
+        await fulfillment(of: [told], timeout: 1)
     }
 
     func testDownloadFailWithResumeData() async throws {
