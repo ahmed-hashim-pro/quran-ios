@@ -42,6 +42,12 @@ struct SuraAudioFiles: Sendable {
         return files(of: sura).filter { $0 != basmala }
     }
 
+    /// Whether the download may have changed this reciter's files; one with nothing to fetch names no reciter.
+    func mayBeOwn(_ batch: DownloadBatchResponse) -> Bool {
+        let folder = reciter.localFolder()
+        return batch.requests.isEmpty || batch.requests.contains { $0.destination.deletingLastPathComponent() == folder }
+    }
+
     /// The surah a download is for, or nil when it is another reciter's or spans several surahs.
     func sura(of batch: DownloadBatchResponse, in quran: Quran) -> Sura? {
         sura(downloadingTo: batch.requests.map(\.destination), in: quran)

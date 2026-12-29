@@ -76,6 +76,10 @@ public actor DownloadBatchResponse {
         for download in batch.downloads where download.status == .completed {
             complete(download.request, result: .success(()))
         }
+        // No request will ever complete it.
+        if requests.isEmpty {
+            progressSubject.send(completion: .finished)
+        }
     }
 
     // MARK: Public

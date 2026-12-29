@@ -755,7 +755,14 @@ private func featuresTargets() -> [[Target]] {
             "NoorUI",
             "ReadingService",
         ], testDependencies: [
+            "AnalyticsFake",
+            "BatchDownloaderFake",
+            "NetworkSupportFake",
             "QuranAudio",
+            "QuranKit",
+            "ReciterService",
+            "ReciterServiceFake",
+            "SystemDependenciesFake",
         ]),
 
         target(type, name: "MoreMenuFeature", dependencies: [

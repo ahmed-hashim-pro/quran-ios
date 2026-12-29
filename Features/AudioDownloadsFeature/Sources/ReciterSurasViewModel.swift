@@ -157,8 +157,23 @@ final class ReciterSurasViewModel: ObservableObject {
     private let quran: Quran
     private let downloader: QuranAudioDownloader
     private let fileSystem: FileSystem
-    private lazy var downloadsObserver = DownloadsObserver<Sura>(
-        extractKey: { [files, quran] in files.sura(of: $0, in: quran) },
-        showError: { [weak self] in self?.error = $0 }
-    )
+    private lazy var downloadsObserver: DownloadsObserver<Sura> = {
+        let observer = DownloadsObserver<Sura>(
+            extractKey: { [files, quran] in files.sura(of: $0, in: quran) },
+            showError: { [weak self] in self?.error = $0 }
+        )
+        observer.downloadFinished = { [weak self] in self?.downloadFinished($0) }
+        return observer
+    }()
+
+    /// A download of many surahs, or of none, has no surah of its own to report.
+    private func downloadFinished(_ batch: DownloadBatchResponse) {
+        guard files.mayBeOwn(batch) else {
+            return
+        }
+        downloaded = files.downloadedSuras(in: quran)
+        for sura in downloaded where !downloadsObserver.runningDownloads.contains(where: { files.sura(of: $0, in: quran) == sura }) {
+            progress.removeValue(forKey: sura)
+        }
+    }
 }

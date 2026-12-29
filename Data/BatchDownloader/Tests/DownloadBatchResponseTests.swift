@@ -18,6 +18,12 @@ final class DownloadBatchResponseTests: XCTestCase {
         await assertFinishes(response)
     }
 
+    func testABatchWithNothingToDownloadFinishesAtOnce() async {
+        let response = await DownloadBatchResponse(batch: makeBatch(statuses: []))
+
+        await assertFinishes(response)
+    }
+
     func testLateProgressOfFinishedDownloadDoesNotReopenIt() async {
         let response = await DownloadBatchResponse(batch: makeBatch(statuses: [.downloading, .downloading]))
         let (request1, request2) = (response.requests[0], response.requests[1])

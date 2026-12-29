@@ -23,6 +23,9 @@ public final class DownloadsObserver<Key: Hashable> {
 
     public private(set) var runningDownloads: Set<DownloadBatchResponse> = []
 
+    /// Told of every observed download that ends, one with no key too.
+    public var downloadFinished: (@MainActor (DownloadBatchResponse) -> Void)?
+
     public var progressPublisher: AnyPublisher<[Key: Double], Never> {
         progress
             .throttle(for: .seconds(0.1), scheduler: DispatchQueue.main, latest: true)
@@ -65,6 +68,7 @@ public final class DownloadsObserver<Key: Hashable> {
         if let key = keys.removeValue(forKey: download) ?? extractKey(download) {
             progress.value.removeValue(forKey: key)
         }
+        downloadFinished?(download)
     }
 
     private func progressUpdated(of batch: DownloadBatchResponse, progress newProgress: Double) async {

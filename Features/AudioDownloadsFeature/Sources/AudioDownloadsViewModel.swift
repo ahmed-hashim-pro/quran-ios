@@ -113,6 +113,11 @@ final class AudioDownloadsViewModel: ObservableObject {
             // download the audio
             let response = try await ayahsDownloader.download(from: quran.firstVerse, to: quran.lastVerse, reciter: reciter)
             await downloadsObserver?.observe([response])
+            // Nothing was left to fetch: such a download names no reciter, so no progress reports its end.
+            if response.requests.isEmpty {
+                progress.removeValue(forKey: reciter)
+                await reloadDownloadedSize(of: reciter)
+            }
         } catch {
             progress.removeValue(forKey: reciter)
             crasher.recordError(error, reason: "Failed to start the reciter download")
