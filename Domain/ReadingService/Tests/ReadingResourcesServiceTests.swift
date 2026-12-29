@@ -13,6 +13,7 @@ import CombineSchedulers
 import NetworkSupport
 import NetworkSupportFake
 import QuranKit
+import SystemDependencies
 import SystemDependenciesFake
 import XCTest
 @testable import ReadingService
@@ -227,6 +228,97 @@ final class ReadingResourcesServiceTests: XCTestCase {
         XCTAssertFalse(remoteResource.hasSuccessFile(fileSystem: fileManager))
         XCTAssertEqual(zipper.unzippedFiles, [])
         XCTAssertEqual(ReadingPreferences.shared.reading, .hafs_1405)
+    }
+
+    func test_prepareGoesOnFromWhereAFailedDownloadStopped() async throws {
+        // Resume data is a real file, so the folder around it must be real too.
+        let fileManager = DefaultFileSystem()
+        let (downloader, session) = await testContext.makeDownloader(fileManager: fileManager)
+        session.downloadsObserver = downloadsObserver
+        let service = ReadingResourcesService(
+            fileManager: fileManager, zipper: zipper, scheduler: testScheduler, throttleInterval: .zero,
+            downloader: downloader, remoteResources: remoteResources
+        )
+        let reading = Reading.shemerly
+        let folder = try XCTUnwrap(remoteResources.resource(for: reading)?.downloadDestination)
+        try? fileManager.removeItem(at: folder)
+        defer { try? fileManager.removeItem(at: folder) }
+        let resumeData = Data("the first 170 MB".utf8)
+        let first = Task { try await service.prepare(reading) { _ in } }
+        let download = try await runningDownload(initial: false)
+        session.failDownloadTask(download, error: NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut, userInfo: [
+            NSURLSessionDownloadTaskResumeData: resumeData,
+        ]))
+        do {
+            try await first.value
+            XCTFail("a failed download must throw")
+        } catch {}
+
+        let second = Task { try await service.prepare(reading) { _ in } }
+        await AsyncAssertEqual(await self.waitForDownloads(2, in: session).last?.resumeData, resumeData)
+        await service.cancelPreparing(reading)
+        try? await second.value
+    }
+
+    func test_prepareTriesAgainAfterAPassingFailureOnly() async throws {
+        let service = ReadingResourcesService(
+            fileManager: fileManager, zipper: zipper, scheduler: testScheduler, throttleInterval: .zero,
+            downloader: downloader, remoteResources: remoteResources, prepareRetryDelays: [0, 0]
+        )
+        let preparing = Task { try await service.prepare(.shemerly) { _ in } }
+        for (tries, code) in [(1, URLError.Code.timedOut), (2, .networkConnectionLost), (3, .timedOut)] {
+            let download = try await runningDownload(initial: false)
+            let started = session.downloads.count
+            XCTAssertEqual(started, tries)
+            await AsyncAssertEqual(await service.isPreparing(.shemerly), true)
+            session.failDownloadTask(download, error: URLError(code))
+        }
+        do {
+            try await preparing.value
+            XCTFail("three failures must throw")
+        } catch {}
+        await AsyncAssertEqual(await service.isPreparing(.shemerly), false)
+
+        let offline = Task { try await service.prepare(.shemerly) { _ in } }
+        session.failDownloadTask(try await runningDownload(initial: false), error: URLError(.notConnectedToInternet))
+        try? await offline.value
+        XCTAssertEqual(session.downloads.count, 4)
+    }
+
+    func test_cancellingWhileWaitingToTryAgainStartsNoMore() async throws {
+        let service = ReadingResourcesService(
+            fileManager: fileManager, zipper: zipper, scheduler: testScheduler, throttleInterval: .zero,
+            downloader: downloader, remoteResources: remoteResources, prepareRetryDelays: [30]
+        )
+        let preparing = Task { try await service.prepare(.shemerly) { _ in } }
+        session.failDownloadTask(try await runningDownload(initial: false), error: URLError(.timedOut))
+        try await Task.sleep(nanoseconds: 300_000_000)
+        await service.cancelPreparing(.shemerly)
+        do {
+            try await preparing.value
+            XCTFail("a cancelled download must throw")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertEqual(session.downloads.count, 1)
+    }
+
+    func test_prepareFromTwoScreensUnzipsOnceAndTellsBoth() async throws {
+        let reading = Reading.shemerly
+        let remoteResource = try XCTUnwrap(remoteResources.resource(for: reading))
+        let first = Task { try await service.prepare(reading) { _ in } }
+        let download = try await runningDownload(initial: false)
+        let joined = AsyncChannel<Void>()
+        let second = Task { try await service.prepare(reading) { _ in Task { await joined.send(()) } } }
+        _ = await joined.next()
+
+        fileManager.files.insert(downloadURL)
+        await session.completeDownloadTask(download, location: downloadURL, totalBytes: 100, progressLoops: 1)
+        try await first.value
+        try await second.value
+
+        XCTAssertEqual(zipper.unzippedFiles, [remoteResource.zipFile.url])
+        XCTAssertTrue(remoteResource.hasSuccessFile(fileSystem: fileManager))
     }
 
     func test_downloadUpgrade() async throws {
@@ -572,6 +664,13 @@ final class ReadingResourcesServiceTests: XCTestCase {
     private var preferencesObservingStarted: AsyncChannelEventObserver!
     private var testScheduler: AnySchedulerOf<DispatchQueue>!
     private let downloadURL = URL(validURL: "https://quran.com/xyz.zip")
+
+    private func waitForDownloads(_ count: Int, in session: NetworkSessionFake) async -> [SessionTask] {
+        for _ in 0 ..< 200 where session.downloads.count < count {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return session.downloads
+    }
 
     private func runningDownload(initial: Bool = true) async throws -> SessionTask {
         if initial {

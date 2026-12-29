@@ -10,6 +10,7 @@ import Combine
 import CombineSchedulers
 import Crashing
 import Foundation
+import NetworkSupport
 import QuranKit
 import SystemDependencies
 import Utilities
@@ -20,6 +21,7 @@ public actor ReadingResourcesService {
 
     /// - Parameter removeOtherReadings: Whether loading a reading deletes other readings' downloaded resources.
     ///   Integration tests pass `false` to retain resources while checking multiple mushafs.
+    /// - Parameter prepareRetryDelays: The waits before `prepare` tries again after a passing network failure.
     public init(
         fileManager: FileSystem = DefaultFileSystem(),
         zipper: Zipper = DefaultZipper(),
@@ -29,8 +31,10 @@ public actor ReadingResourcesService {
         preferenceLoadingCompleted: EventObserver? = nil,
         downloader: DownloadManager,
         remoteResources: ReadingRemoteResources?,
-        removeOtherReadings: Bool = true
+        removeOtherReadings: Bool = true,
+        prepareRetryDelays: [TimeInterval] = []
     ) {
+        self.prepareRetryDelays = prepareRetryDelays
         self.zipper = zipper
         self.fileManager = fileManager
         self.preferencesObservingStarted = preferencesObservingStarted
@@ -90,20 +94,36 @@ public actor ReadingResourcesService {
 
     /// Downloads and unzips a reading without making it the current one, so the app can switch
     /// once its pages are on the phone. Returns at once for a bundled or downloaded reading.
+    /// A second call for a reading being prepared joins the first, and a call after a failure goes on from where it stopped.
     public func prepare(_ reading: Reading, onProgressChange: @Sendable @escaping (Double) -> Void) async throws {
+        if var running = preparing[reading] {
+            running.listeners.append(onProgressChange)
+            preparing[reading] = running
+            onProgressChange(running.progress)
+            return try await running.task.value
+        }
         guard let remoteResource = remoteResources?.resource(for: reading),
               !remoteResource.hasSuccessFile(fileSystem: fileManager),
               !recoverDownloadedResourceIfNeeded(remoteResource)
         else {
             return
         }
-        removeDownloadedResource(for: reading)
-        try await downloader.download(reading, onProgressChange: onProgressChange)
-        try unzipFileIfNeeded(remoteResource)
+        let task = Task {
+            defer { preparing[reading] = nil }
+            try await downloadAndUnzip(reading, remoteResource)
+        }
+        preparing[reading] = Preparing(task: task, listeners: [onProgressChange])
+        try await task.value
     }
 
-    /// Stops a download that `prepare` started.
+    /// Whether `prepare` is at work on the reading, waiting to try again included.
+    public func isPreparing(_ reading: Reading) -> Bool {
+        preparing[reading] != nil
+    }
+
+    /// Stops a download that `prepare` started, for everyone waiting for it.
     public func cancelPreparing(_ reading: Reading) async {
+        preparing[reading]?.task.cancel()
         await downloader.cancelDownload(of: reading)
     }
 
@@ -113,6 +133,15 @@ public actor ReadingResourcesService {
     let preferencesObservingStarted: EventObserver?
 
     // MARK: Private
+
+    private struct Preparing {
+        let task: Task<Void, Error>
+        var listeners: [@Sendable (Double) -> Void]
+        var progress = 0.0
+    }
+
+    private var preparing: [Reading: Preparing] = [:]
+    private let prepareRetryDelays: [TimeInterval]
 
     private nonisolated let preferences = ReadingPreferences.shared
 
@@ -127,6 +156,34 @@ public actor ReadingResourcesService {
     private let downloader: ReadingResourceDownloader
     private let remoteResources: ReadingRemoteResources?
     private let removeOtherReadings: Bool
+
+    private func downloadAndUnzip(_ reading: Reading, _ remoteResource: RemoteResource) async throws {
+        removeDownloadedResource(for: reading, keepingResumeData: true)
+        var delays = prepareRetryDelays[...]
+        while true {
+            do {
+                try await downloader.download(reading) { progress in
+                    Task { await self.prepared(reading, progress) }
+                }
+                break
+            } catch {
+                guard (error as? NetworkError)?.mayPass == true, let delay = delays.popFirst() else {
+                    throw error
+                }
+                try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            }
+        }
+        try unzipFileIfNeeded(remoteResource)
+    }
+
+    private func prepared(_ reading: Reading, _ progress: Double) {
+        guard var running = preparing[reading], progress > running.progress else {
+            return
+        }
+        running.progress = progress
+        preparing[reading] = running
+        running.listeners.forEach { $0(progress) }
+    }
 
     private func loadResourceInAsyncTask(_ reading: Reading) {
         readingTask = Task {
@@ -226,11 +283,18 @@ public actor ReadingResourcesService {
         }
     }
 
-    private func removeDownloadedResource(for reading: Reading) {
+    private func removeDownloadedResource(for reading: Reading, keepingResumeData: Bool = false) {
         guard let resource = remoteResources?.resource(for: reading) else {
             return
         }
+        let resumePath = DownloadRequest(url: resource.url, destination: resource.zipFile).resumePath
+        let resumeData = keepingResumeData ? try? Data(contentsOf: resumePath) : nil
         try? fileManager.removeItem(at: resource.downloadDestination)
+        guard let resumeData else {
+            return
+        }
+        try? fileManager.createDirectory(at: resource.downloadDestination, withIntermediateDirectories: true)
+        try? resumeData.write(to: resumePath, options: [.atomic])
     }
 
     private nonisolated func send(_ status: ResourceStatus, from reading: Reading) {
@@ -238,5 +302,15 @@ public actor ReadingResourcesService {
             return
         }
         subject.send(status)
+    }
+}
+
+private extension NetworkError {
+    /// The connection or the server may be back in a moment; being offline or refused will not pass by itself.
+    var mayPass: Bool {
+        switch self {
+        case .connectionLost, .serverNotReachable: return true
+        case .notConnectedToInternet, .internationalRoamingOff, .serverError, .unknown: return false
+        }
     }
 }

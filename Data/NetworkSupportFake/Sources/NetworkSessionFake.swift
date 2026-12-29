@@ -182,7 +182,7 @@ public final class SessionTask: NetworkSessionDownloadTask, NetworkSessionDataTa
 
     // MARK: Internal
 
-    var resumeData: Data?
+    public var resumeData: Data?
 
     weak var session: NetworkSessionFake?
 }

@@ -181,6 +181,8 @@ actor DownloadSessionDelegate: NetworkSessionDelegate {
         // save resume data, if found
         if let resumeData = error.resumeData {
             do {
+                // The first download into a folder can fail before anything made the folder.
+                try? fileManager.createDirectory(at: resumePath.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try resumeData.write(to: resumePath, options: [.atomic])
             } catch {
                 crasher.recordError(error, reason: "Error while saving resume data.")
