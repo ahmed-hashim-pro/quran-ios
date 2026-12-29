@@ -2,6 +2,8 @@ import AdvancedAudioOptionsFeature
 import Localization
 import QueuePlayer
 import QuranAudio
+import BatchDownloader
+import NetworkSupport
 import QuranKit
 import QuranLocalization
 import ReciterService
@@ -333,7 +335,107 @@ final class AudioBannerViewModelTests: XCTestCase {
         XCTAssertNil(sut.player.request)
     }
 
+    // MARK: - A newer play
+
+    func test_playingSomethingElseWhileAudioDownloads_neverPlaysTheReplacedRange() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.session.downloads.count > 0 }
+        AudioPreferences.shared.streamingEnabled = true
+        let ayah = quran.suras[1].verses[1]
+
+        sut.viewModel.play(from: ayah, to: ayah, repeatVerses: false)
+
+        try await eventually { sut.player.request != nil }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(sut.player.plays, 1)
+        XCTAssertEqual(sut.player.request?.files.count, 1)
+        XCTAssertEqual(sut.bannerState, .playing)
+    }
+
+    func test_aReplacedDownloadThatFails_leavesTheNewerPlayAlone() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.session.downloads.count > 0 }
+        sut.network.onWiFi = false
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.bannerState == .confirmingDownload }
+
+        try await sut.failDownload()
+        try await Task.sleep(nanoseconds: 300_000_000)
+
+        XCTAssertEqual(sut.bannerState, .confirmingDownload)
+        XCTAssertNil(sut.viewModel.error)
+    }
+
+    func test_playingWhileAnEarlierDownloadIsWatched_keepsPauseAndStop() async throws {
+        AudioPreferences.shared.streamingEnabled = true
+        let earlier = Reciter.gappedReciter.localURL(ayah: quran.suras[2].firstVerse)
+        let sut = await AudioBannerHarness(
+            pages: [midSuraPage],
+            runningDownload: [DownloadRequest(url: URL(validURL: "https://example.com/earlier.mp3"), destination: earlier)]
+        )
+        try await eventually { sut.bannerState == .downloading }
+        let ayah = quran.suras[1].verses[1]
+
+        sut.viewModel.play(from: ayah, to: ayah, repeatVerses: false)
+
+        try await eventually { sut.player.request != nil }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(sut.bannerState, .playing)
+        let running = await sut.downloader.runningAudioDownloads()
+        XCTAssertEqual(running.count, 1, "The earlier download goes on")
+    }
+
+    func test_aHostPlayStoppedAtOnceWhileAnEarlierPlayDownloads_leavesTheBarReady() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.session.downloads.count > 0 }
+        AudioPreferences.shared.streamingEnabled = true
+        let ayah = quran.suras[1].verses[1]
+
+        sut.viewModel.playForHost(from: ayah, to: ayah, verseRuns: 1) { _ in }
+        sut.viewModel.stopHostPlayback()
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        XCTAssertNil(sut.player.request)
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
+    }
+
+    // MARK: - The timing database of a streamed gapless reciter
+
+    func test_cancellingTheDatabaseDownload_playsNothingAndShowsNoError() async throws {
+        let sut = try await downloadingDatabase()
+
+        await sut.viewModel.cancelDownload()
+        try await Task.sleep(nanoseconds: 300_000_000)
+
+        XCTAssertEqual(sut.player.plays, 0)
+        XCTAssertNil(sut.viewModel.error)
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
+    }
+
+    func test_aFailedDatabaseDownload_showsItsReason() async throws {
+        let sut = try await downloadingDatabase()
+
+        try await sut.failDownload()
+        try await eventually { sut.viewModel.error != nil }
+
+        XCTAssertTrue(sut.viewModel.error is NetworkError, "\(String(describing: sut.viewModel.error))")
+        XCTAssertEqual(sut.player.plays, 0)
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
+    }
+
     // MARK: Private
+
+    private func downloadingDatabase() async throws -> AudioBannerHarness {
+        AudioPreferences.shared.streamingEnabled = true
+        let sut = await AudioBannerHarness(pages: [midSuraPage], extraReciters: [.gaplessReciter])
+        ReciterPreferences.shared.lastSelectedReciterId = Reciter.gaplessReciter.id
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.session.downloads.count > 0 }
+        return sut
+    }
 
     private static let preferenceKeys = [
         "audioStreamingEnabled", "audioVerseRuns", "audioListRuns", "audioPlaybackRate",

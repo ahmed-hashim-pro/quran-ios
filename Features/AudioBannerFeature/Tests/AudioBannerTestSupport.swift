@@ -1,8 +1,10 @@
 import AdvancedAudioOptionsFeature
 import AnalyticsFake
 import AVFoundation
+import BatchDownloader
 import BatchDownloaderFake
 import Foundation
+import NetworkSupportFake
 import QuranAudio
 import QuranKit
 import ReciterListFeature
@@ -19,10 +21,19 @@ import XCTest
 final class AudioBannerHarness {
     // MARK: Lifecycle
 
-    init(pages: [Page], extraReciters: [Reciter] = [], beforeStart: (AudioBannerViewModel) -> Void = { _ in }) async {
+    init(
+        pages: [Page],
+        extraReciters: [Reciter] = [],
+        runningDownload: [DownloadRequest] = [],
+        beforeStart: (AudioBannerViewModel) -> Void = { _ in }
+    ) async {
         let bundle = SystemBundleFake()
         bundle.arrays["reciters.plist"] = ([reciter] + extraReciters).map { $0.toPlistDictionary() } as NSArray
-        let (downloadManager, _) = await downloads.makeDownloader()
+        let (downloadManager, session) = await downloads.makeDownloader()
+        self.session = session
+        if !runningDownload.isEmpty {
+            _ = try? await downloadManager.download(DownloadBatchRequest(requests: runningDownload))
+        }
         downloader = QuranAudioDownloader(baseURL: URL(validURL: "https://example.com"), downloader: downloadManager, fileSystem: fileSystem)
         listener = AudioBannerListenerFake(visiblePages: pages)
         viewModel = AudioBannerViewModel(
@@ -48,6 +59,7 @@ final class AudioBannerHarness {
     let fileSystem = FileSystemFake()
     let network = NetworkConnectionFake(onWiFi: true)
     let listener: AudioBannerListenerFake
+    let session: NetworkSessionFake
     let downloader: QuranAudioDownloader
     private(set) var viewModel: AudioBannerViewModel!
 
@@ -58,6 +70,12 @@ final class AudioBannerHarness {
         case .downloading: .downloading
         case .confirmingDownload: .confirmingDownload
         }
+    }
+
+    /// Fails the download at `index`, in the order they started, as a lost server does.
+    func failDownload(_ index: Int = 0) async throws {
+        try await eventually { self.session.downloads.count > index }
+        session.failDownloadTask(session.downloads[index], error: URLError(.cannotConnectToHost))
     }
 
     // MARK: Private

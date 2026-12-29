@@ -63,6 +63,9 @@ final class AudioBannerHostPlayback {
     /// Bumped when the host stops its play, so a play still downloading does not start once the download ends.
     private(set) var generation = 0
 
+    /// The number of the latest play, the reader's own too. A play that is no longer the latest touches nothing.
+    private(set) var latestPlay = 0
+
     /// While true, a playback end is a stop someone asked for rather than the range ending.
     private(set) var stopsByRequest = false
 
@@ -93,6 +96,12 @@ final class AudioBannerHostPlayback {
         events = nil
         pending = nil
         generation += 1
+    }
+
+    /// Numbers a new play, which leaves every earlier one behind.
+    func newPlay() -> Int {
+        latestPlay += 1
+        return latestPlay
     }
 
     func stopping(_ stop: () -> Void) {

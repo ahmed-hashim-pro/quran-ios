@@ -121,6 +121,7 @@ final class AudioBannerTeacherPlaybackTests: XCTestCase {
         XCTAssertNil(sut.player.request)
         XCTAssertEqual(sut.player.plays, 0)
         XCTAssertEqual(events.received, [.downloading])
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
     }
 
     func test_offWiFi_tellsTheHostItIsAskingAndDecliningEndsThePlay() async throws {

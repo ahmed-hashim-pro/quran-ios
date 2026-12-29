@@ -312,6 +312,7 @@ public final class AudioBannerViewModel: ObservableObject {
             object: nil
         )
 
+        let launch = host.latestPlay
         reciters = await reciterRetreiver.getReciters()
         logger.info("AudioBanner: reciters loaded")
 
@@ -319,11 +320,13 @@ public final class AudioBannerViewModel: ObservableObject {
         logger.info("AudioBanner: loaded runningAudioDownloads count: \(runningDownloads.count)")
 
         if runningDownloads.isEmpty {
-            playingState = .stopped
+            if launch == host.latestPlay {
+                playingState = .stopped
+            }
         } else {
             cancellableTasks.insert(
                 Task {
-                    await observe(runningDownloads)
+                    await observe(runningDownloads, play: launch)
                 }.asCancellableTask()
             )
         }
@@ -505,6 +508,12 @@ public final class AudioBannerViewModel: ObservableObject {
         }
         playAllowingDownload = nil
         host.stopping { audioPlayer.stopAudio() }
+        let number = host.newPlay()
+        // An earlier play's download or question leaves the bar with it; the download goes on.
+        switch playingState {
+        case .downloading, .confirmingDownload: playbackEnded()
+        case .playing, .paused, .stopped: break
+        }
         let generation = host.generation
         let end = to ?? lastAyahFinder.findLastAyah(startAyah: from)
         audioRange = (start: from, end: end)
@@ -527,6 +536,7 @@ public final class AudioBannerViewModel: ObservableObject {
             )
         }
 
+        let isLatest: @MainActor () -> Bool = { [weak self] in self?.host.latestPlay == number }
         cancellableTasks.task { [weak self] in
             var downloading = false
             do {
@@ -536,6 +546,9 @@ public final class AudioBannerViewModel: ObservableObject {
                     let downloaded = await self?.downloader.downloaded(reciter: reciter, from: from, to: end) ?? true
                     streaming = !downloaded
                 }
+                guard isLatest() else {
+                    return
+                }
 
                 if streaming {
                     // For gapless streaming, the timing database must still be available locally.
@@ -544,7 +557,7 @@ public final class AudioBannerViewModel: ObservableObject {
                         logger.info("AudioBanner: streaming gapless – database ready? \(dbReady)")
                         if !dbReady {
                             guard await self?.mayDownload(
-                                offWiFi: downloadsOffWiFi, generation: generation, orAskThen: replayAllowingDownload
+                                offWiFi: downloadsOffWiFi, play: number, generation: generation, orAskThen: replayAllowingDownload
                             ) == true else {
                                 return
                             }
@@ -556,7 +569,9 @@ public final class AudioBannerViewModel: ObservableObject {
                                 logger.info("AudioBanner: couldn't create database download request")
                                 return
                             }
-                            await self?.observe([download])
+                            await self?.observe([download], play: number)
+                            // Throws when the download failed or was cancelled.
+                            for try await _ in download.progress { }
                             logger.info("AudioBanner: database download completed")
                         }
                     }
@@ -565,7 +580,7 @@ public final class AudioBannerViewModel: ObservableObject {
                     logger.info("AudioBanner: reciter downloaded? \(downloaded)")
                     if !downloaded {
                         guard await self?.mayDownload(
-                            offWiFi: downloadsOffWiFi, generation: generation, orAskThen: replayAllowingDownload
+                            offWiFi: downloadsOffWiFi, play: number, generation: generation, orAskThen: replayAllowingDownload
                         ) == true else {
                             return
                         }
@@ -577,7 +592,7 @@ public final class AudioBannerViewModel: ObservableObject {
                             return
                         }
 
-                        await self?.observe([download])
+                        await self?.observe([download], play: number)
 
                         for try await _ in download.progress { }
 
@@ -585,11 +600,11 @@ public final class AudioBannerViewModel: ObservableObject {
                     }
                 }
 
-                guard let self, host.generation == generation else {
+                guard let self, isLatest(), host.generation == generation else {
                     return
                 }
 
-                try await audioPlayer.play(
+                let played = try await audioPlayer.play(
                     reciter: reciter,
                     rate: playbackRate,
                     from: from, to: end,
@@ -597,10 +612,16 @@ public final class AudioBannerViewModel: ObservableObject {
                     verseDelay: verseDelay,
                     repetitionDelay: repetitionDelay,
                     streaming: streaming,
-                    teaching: teacher != nil
+                    teaching: teacher != nil,
+                    stillWanted: { isLatest() && self.host.generation == generation }
                 )
-                playingStarted()
+                if played {
+                    playingStarted()
+                }
             } catch {
+                guard isLatest() else {
+                    return
+                }
                 self?.playbackFailed(error, whileDownloading: downloading)
             }
         }
@@ -646,6 +667,7 @@ public final class AudioBannerViewModel: ObservableObject {
     /// the host stopped meanwhile downloads nothing.
     private func mayDownload(
         offWiFi allowed: Bool,
+        play: Int,
         generation: Int,
         orAskThen playAllowingDownload: @escaping () -> Void
     ) async -> Bool {
@@ -653,7 +675,7 @@ public final class AudioBannerViewModel: ObservableObject {
             return true
         }
         let onWiFi = await networkConnection.isOnWiFi()
-        guard host.generation == generation else {
+        guard host.latestPlay == play, host.generation == generation else {
             return false
         }
         if onWiFi {
@@ -666,15 +688,15 @@ public final class AudioBannerViewModel: ObservableObject {
         return false
     }
 
-    private func observe(_ downloads: [DownloadBatchResponse]) async {
-        await updateDownloadProgress()
+    private func observe(_ downloads: [DownloadBatchResponse], play: Int) async {
+        await updateDownloadProgress(play: play)
         await withTaskGroup(of: Void.self) { group in
             for download in downloads {
                 group.addTask { [weak self] in
                     do {
                         for try await _ in download.progress {
                             if let self {
-                                await updateDownloadProgress()
+                                await updateDownloadProgress(play: play)
                             }
                         }
                     } catch {
@@ -683,7 +705,9 @@ public final class AudioBannerViewModel: ObservableObject {
                 }
             }
         }
-        playbackEnded()
+        if host.latestPlay == play {
+            playbackEnded()
+        }
     }
 
     // MARK: - Audio Interactor Delegate
@@ -750,8 +774,11 @@ public final class AudioBannerViewModel: ObservableObject {
         toast = (message, action: nil)
     }
 
-    private func updateDownloadProgress() async {
+    private func updateDownloadProgress(play: Int) async {
         let downloads = await downloader.runningAudioDownloads()
+        guard host.latestPlay == play else {
+            return
+        }
         let progress = downloads.map(\.currentProgress.progress).reduce(0, +)
         playingState = .downloading(progress: progress / Double(downloads.count))
     }
@@ -868,7 +895,11 @@ extension AudioBannerViewModel {
 
     func cancelDownload() async {
         logger.info("AudioBanner: cancel download tapped. State: \(playingState)")
+        let number = host.newPlay()
         await downloader.cancelAllAudioDownloads()
+        guard host.latestPlay == number else {
+            return
+        }
         playbackEnded()
         host.end(.downloadFailed)
     }

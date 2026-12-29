@@ -734,9 +734,11 @@ private func featuresTargets() -> [[Target]] {
             "ReciterListFeature",
             "AdvancedAudioOptionsFeature",
             "SystemDependencies",
+            "NetworkSupport",
         ], testDependencies: [
             "AnalyticsFake",
             "BatchDownloaderFake",
+            "NetworkSupportFake",
             "Localization",
             "QueuePlayer",
             "QuranAudio",

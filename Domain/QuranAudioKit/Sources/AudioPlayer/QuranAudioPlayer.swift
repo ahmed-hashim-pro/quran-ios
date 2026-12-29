@@ -103,6 +103,8 @@ public class QuranAudioPlayer {
 
     // MARK: - Play
 
+    /// False when `stillWanted` said no once the request was ready, and nothing was played.
+    @discardableResult
     public func play(
         reciter: Reciter,
         rate: Float,
@@ -113,8 +115,9 @@ public class QuranAudioPlayer {
         verseDelay: VerseDelay = .none,
         repetitionDelay: RepetitionDelay = .none,
         streaming: Bool = false,
-        teaching: Bool = false
-    ) async throws {
+        teaching: Bool = false,
+        stillWanted: @MainActor () -> Bool = { true }
+    ) async throws -> Bool {
         let details: [String: Any] = [
             "startAyah": start,
             "to": end,
@@ -134,10 +137,14 @@ public class QuranAudioPlayer {
         audioRequest = audioRequest.withVerseDelay(verseDelay)
         audioRequest = audioRequest.withRepetitionDelay(repetitionDelay)
         let request = audioRequest.getRequest()
+        guard stillWanted() else {
+            return false
+        }
         willPlay(request)
         self.audioRequest = audioRequest
         player.actions = newPlayerActions()
         player.play(request: request, rate: rate)
+        return true
     }
 
     // MARK: Private

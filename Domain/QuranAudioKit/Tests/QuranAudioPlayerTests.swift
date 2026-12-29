@@ -283,6 +283,19 @@ class QuranAudioPlayerTests: XCTestCase {
         XCTAssertEqual(nowPlayingDuration, 4)
     }
 
+    @MainActor
+    func test_play_thatIsNoLongerWanted_leavesThePlayerAlone() async throws {
+        let played = try await player.play(
+            reciter: gappedReciter, rate: 1, from: suras[0].firstVerse, to: suras[0].lastVerse,
+            verseRuns: .finite(1), listRuns: .finite(1), stillWanted: { false }
+        )
+
+        XCTAssertFalse(played)
+        guard case .stopped = queuePlayer.state else {
+            return XCTFail("Expected nothing to play, got \(queuePlayer.state)")
+        }
+    }
+
     // MARK: Private
 
     private var player: QuranAudioPlayer!
