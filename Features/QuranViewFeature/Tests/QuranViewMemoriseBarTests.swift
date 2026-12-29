@@ -47,6 +47,20 @@ final class QuranViewMemoriseBarTests: XCTestCase {
         XCTAssertEqual(context.memoriseBar.frame.maxY, pill.frame.minY - 8)
     }
 
+    func test_leavesVoiceFollowsPillItsOwnHeight() {
+        final class Pill: UIView {
+            override var intrinsicContentSize: CGSize { CGSize(width: 240, height: 64) }
+        }
+        let context = makeReader()
+        let pill = Pill()
+        context.sut.addVoiceFollowView(pill)
+        context.sut.setBarsHidden(true)
+        context.window.layoutIfNeeded()
+
+        XCTAssertEqual(pill.frame.height, 64, "The bar's pull to the foot must not squeeze the pill")
+        XCTAssertEqual(context.memoriseBar.frame.maxY, pill.frame.minY - 8)
+    }
+
     func test_spansTheReadableWidth() {
         let context = makeReader()
 

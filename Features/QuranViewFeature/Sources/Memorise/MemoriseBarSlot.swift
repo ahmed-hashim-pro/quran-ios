@@ -45,7 +45,8 @@ final class MemoriseBarSlot {
             return
         }
         let lowest = view.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -Self.bottomSpacing)
-        lowest.priority = .defaultHigh
+        // Weaker than what holds a view at its own height, or it squeezes the pill flat instead of standing above it.
+        lowest.priority = .defaultLow + 1
         NSLayoutConstraint.activate([
             view.leadingAnchor.constraint(equalTo: readable.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: readable.trailingAnchor),
