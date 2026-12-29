@@ -68,6 +68,31 @@ class CompositeSearcherTests: XCTestCase {
         try await testSearch(term: "Yu")
     }
 
+    func testMatchSuraNameHoweverItIsTyped() async throws {
+        let typed = [
+            "al kahf": 18, "Al Ahzab": 33, "yaseen": 36, "ya seen": 36, "an noor": 24, "ar rahmaan": 55, "al an’am": 6, "An'am": 6,
+            "maidah": 5, "al imran": 3,
+        ]
+        for (term, sura) in typed {
+            let found = try await searcher.search(for: term, quran: quran)
+                .filter { $0.source == .quran }
+                .flatMap(\.items)
+                .map(\.ayah)
+            XCTAssertEqual(found, [quran.suras[sura - 1].firstVerse], term)
+        }
+    }
+
+    func testAnArticleAloneListsNoSura() throws {
+        let matcher = try XCTUnwrap(SuraNameMatcher("al"))
+        XCTAssertFalse(matcher.matches("Al-Kahf"))
+        XCTAssertNil(SuraNameMatcher("k"))
+    }
+
+    func testAHandfulOfSurasIsTheMostANameFinds() async throws {
+        let found = try await searcher.search(for: "al al", quran: quran).filter { $0.source == .quran }.flatMap(\.items)
+        XCTAssertLessThanOrEqual(found.count, 8)
+    }
+
     func testMatchSuraAndQuran() async throws {
         await testAutocomplete(term: "الفات") // Al-fatiha
         await testAutocomplete(term: "الاحۡ") // Al-Ahzab

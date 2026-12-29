@@ -29,6 +29,21 @@ struct SuraSearcher: Searcher {
                 return results
             }
         }
-        return [SearchResults(source: .quran, items: items)]
+        return [SearchResults(source: .quran, items: items.isEmpty ? namedAlike(term, quran: quran) : items)]
     }
+
+    /// Names typed another way than they are written, and English ones whatever the app's language.
+    private func namedAlike(_ term: SearchTerm, quran: Quran) -> [SearchResult] {
+        guard let matcher = SuraNameMatcher(term.compactQuery) else {
+            return []
+        }
+        return quran.suras.filter { sura in
+            [nil, .arabic, .english].contains { matcher.matches(sura.localizedName(language: $0)) }
+        }
+        .prefix(Self.mostNames)
+        .map { SearchResult(text: $0.localizedName(withPrefix: true), ranges: [], ayah: $0.firstVerse) }
+    }
+
+    /// Android's limit: more is a list of suras, not an answer.
+    private static let mostNames = 8
 }
