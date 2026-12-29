@@ -514,7 +514,11 @@ public final class AudioBannerViewModel: ObservableObject {
         let number = host.newPlay()
         // An earlier play's download or question leaves the bar with it; the download goes on.
         switch playingState {
-        case .downloading, .confirmingDownload: playbackEnded()
+        // Allowing the download carries the same play on, so its question stays until it starts.
+        case .downloading, .confirmingDownload:
+            if !downloadsOffWiFi {
+                playbackEnded()
+            }
         case .playing, .paused, .stopped: break
         }
         let generation = host.generation
@@ -623,10 +627,15 @@ public final class AudioBannerViewModel: ObservableObject {
                     playingStarted()
                 }
             } catch {
-                guard isLatest() else {
+                guard let self, isLatest() else {
                     return
                 }
-                self?.playbackFailed(error, whileDownloading: downloading)
+                // The host stopped this play, so its failure is nobody's news.
+                guard host.generation == generation else {
+                    playbackEnded()
+                    return
+                }
+                playbackFailed(error, whileDownloading: downloading)
             }
         }
     }
@@ -675,11 +684,15 @@ public final class AudioBannerViewModel: ObservableObject {
         generation: Int,
         orAskThen playAllowingDownload: @escaping () -> Void
     ) async -> Bool {
+        let isWanted: () -> Bool = { self.host.latestPlay == play && self.host.generation == generation }
+        guard isWanted() else {
+            return false
+        }
         if allowed {
             return true
         }
         let onWiFi = await networkConnection.isOnWiFi()
-        guard host.latestPlay == play, host.generation == generation else {
+        guard isWanted() else {
             return false
         }
         if onWiFi {

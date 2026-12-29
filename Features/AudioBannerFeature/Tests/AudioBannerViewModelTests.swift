@@ -1,9 +1,9 @@
 import AdvancedAudioOptionsFeature
+import BatchDownloader
 import Localization
+import NetworkSupport
 import QueuePlayer
 import QuranAudio
-import BatchDownloader
-import NetworkSupport
 import QuranKit
 import QuranLocalization
 import ReciterService
@@ -337,6 +337,50 @@ final class AudioBannerViewModelTests: XCTestCase {
 
     // MARK: - A newer play
 
+    func test_acceptingTheDownloadOffWiFi_neverShowsPlayOnTheWay() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        sut.network.onWiFi = false
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.bannerState == .confirmingDownload }
+
+        sut.viewModel.acceptDownloadFromBanner()
+
+        XCTAssertNotEqual(sut.bannerState, .readyToPlay)
+    }
+
+    func test_anAcceptedDownloadReplacedAtOnce_tellsTheNewerPlayNothing() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        sut.network.onWiFi = false
+        sut.viewModel.playFromBanner()
+        try await eventually { sut.bannerState == .confirmingDownload }
+        let ayah = quran.suras[1].verses[1]
+        let onPhone = [quran.firstVerse, ayah].map { sut.reciter.localURL(ayah: $0).url }
+        sut.fileSystem.files.formUnion(onPhone)
+        var events: [AudioBannerLessonEvent] = []
+
+        sut.viewModel.acceptDownloadFromBanner()
+        // Lets the accepted play reach its first wait.
+        await Task.yield()
+        sut.viewModel.playForTeacher(reciterPath: sut.reciter.directory, from: ayah, to: ayah, times: 1) { events.append($0) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+
+        XCTAssertFalse(events.contains(.downloading), "\(events)")
+    }
+
+    func test_aHostStoppedDownloadThatFails_saysNothing() async throws {
+        let sut = await AudioBannerHarness(pages: [midSuraPage])
+        let ayah = quran.suras[1].verses[1]
+        sut.viewModel.playForHost(from: ayah, to: ayah, verseRuns: 1) { _ in }
+        try await eventually { sut.session.downloads.count > 0 }
+
+        sut.viewModel.stopHostPlayback()
+        try await sut.failDownload()
+        try await eventually { sut.bannerState == .readyToPlay }
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        XCTAssertNil(sut.viewModel.error)
+    }
+
     func test_playingSomethingElseWhileAudioDownloads_neverPlaysTheReplacedRange() async throws {
         let sut = await AudioBannerHarness(pages: [midSuraPage])
         sut.viewModel.playFromBanner()
@@ -464,6 +508,19 @@ final class AudioBannerViewModelTests: XCTestCase {
 
     // MARK: Private
 
+    private static let preferenceKeys = [
+        "audioStreamingEnabled", "audioVerseRuns", "audioListRuns", "audioPlaybackRate",
+        "LastSelectedQariId", "recentRecitersIdsKey", "audioVerseDelay", "audioRepetitionDelay",
+        "lastPlayStartSura", "lastPlayStartAyah", "lastPlayEndSura", "lastPlayEndAyah",
+        "lastPlayVerseRepeat", "lastPlayRangeRepeat",
+    ]
+
+    private var preferences: UserDefaultsSnapshot!
+    private let quran = Quran.hafsMadani1405
+
+    /// Starts and ends inside Al-Baqarah.
+    private var midSuraPage: Page { quran.pages[2] }
+
     private var remoteFile: URL { URL(validURL: "https://example.com/002002.mp3") }
 
     private func streaming(_ play: (AudioBannerViewModel) -> Void) async throws -> AudioBannerHarness {
@@ -482,17 +539,4 @@ final class AudioBannerViewModelTests: XCTestCase {
         try await eventually { sut.session.downloads.count > 0 }
         return sut
     }
-
-    private static let preferenceKeys = [
-        "audioStreamingEnabled", "audioVerseRuns", "audioListRuns", "audioPlaybackRate",
-        "LastSelectedQariId", "recentRecitersIdsKey", "audioVerseDelay", "audioRepetitionDelay",
-        "lastPlayStartSura", "lastPlayStartAyah", "lastPlayEndSura", "lastPlayEndAyah",
-        "lastPlayVerseRepeat", "lastPlayRangeRepeat",
-    ]
-
-    private var preferences: UserDefaultsSnapshot!
-    private let quran = Quran.hafsMadani1405
-
-    /// Starts and ends inside Al-Baqarah.
-    private var midSuraPage: Page { quran.pages[2] }
 }

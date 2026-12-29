@@ -60,6 +60,19 @@ final class AudioDownloadsViewModelTests: XCTestCase {
         XCTAssertEqual(running.map(\.requests), [[other]])
     }
 
+    func test_deletingAReciter_cancelsTheirDownloadsFirst() async throws {
+        for sura in Quran.hafsMadani1405.suras[1 ... 3] {
+            let request = DownloadRequest(url: reciter.remoteURL(sura: sura), destination: reciter.localURL(sura: sura))
+            _ = try await downloadManager.download(DownloadBatchRequest(requests: [request]))
+        }
+        let sut = viewModel()
+
+        await sut.deleteReciterFiles(reciter)?()
+
+        let running = await downloader.runningAudioDownloads()
+        XCTAssertTrue(running.isEmpty)
+    }
+
     // MARK: Private
 
     private let downloads = BatchDownloaderFake.makeContext()
