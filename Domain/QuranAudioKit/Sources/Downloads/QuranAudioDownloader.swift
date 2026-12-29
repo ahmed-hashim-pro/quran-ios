@@ -60,6 +60,11 @@ public struct QuranAudioDownloader: Sendable {
         await downloader.cancel(downloads: downloads)
     }
 
+    public func cancelAudioDownloads(of reciter: Reciter) async {
+        let downloads = await runningAudioDownloads().filter { $0.requests.contains(where: reciter.matches) }
+        await downloader.cancel(downloads: downloads)
+    }
+
     public func databaseDownloaded(reciter: Reciter) -> Bool {
         guard let dbPath = reciter.localDatabasePath else {
             return true

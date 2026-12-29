@@ -42,6 +42,24 @@ final class AudioDownloadsViewModelTests: XCTestCase {
         try await eventually { sut.items.first?.progress == .notDownloading }
     }
 
+    func test_cancellingAReciter_cancelsEveryDownloadOfTheirs() async throws {
+        for sura in Quran.hafsMadani1405.suras[1 ... 3] {
+            let request = DownloadRequest(url: reciter.remoteURL(sura: sura), destination: reciter.localURL(sura: sura))
+            _ = try await downloadManager.download(DownloadBatchRequest(requests: [request]))
+        }
+        let other = DownloadRequest(
+            url: URL(validURL: "https://example.com/other/001.mp3"),
+            destination: Reciter.audioFiles.appendingPathComponent("audio_downloads_other/001.mp3", isDirectory: false)
+        )
+        _ = try await downloadManager.download(DownloadBatchRequest(requests: [other]))
+        let sut = viewModel()
+
+        await sut.cancelDownloading(reciter)
+
+        let running = await downloader.runningAudioDownloads()
+        XCTAssertEqual(running.map(\.requests), [[other]])
+    }
+
     // MARK: Private
 
     private let downloads = BatchDownloaderFake.makeContext()

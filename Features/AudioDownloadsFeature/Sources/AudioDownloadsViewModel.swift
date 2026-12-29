@@ -127,8 +127,7 @@ final class AudioDownloadsViewModel: ObservableObject {
 
     func cancelDownloading(_ reciter: Reciter) async {
         logger.info("Downloads: cancel downloading reciter \(reciter.id)")
-        let download = downloadsObserver?.runningDownloads.firstMatches(reciter)
-        await download?.cancel()
+        await ayahsDownloader.cancelAudioDownloads(of: reciter)
     }
 
     // MARK: Private
