@@ -39,7 +39,12 @@ public class TwoLineNavigationTitleView: UIView {
     }
 
     override public var intrinsicContentSize: CGSize {
-        label.attributedText?.size() ?? .zero
+        let first = firstLabel.intrinsicContentSize
+        let second = secondLabel.intrinsicContentSize
+        if isCompressed {
+            return CGSize(width: first.width + lines.spacing + second.width, height: max(first.height, second.height))
+        }
+        return CGSize(width: max(first.width, second.width), height: first.height + second.height)
     }
 
     override public func layoutSubviews() {
@@ -49,42 +54,54 @@ public class TwoLineNavigationTitleView: UIView {
 
     // MARK: Private
 
-    private let label = UILabel()
+    private let firstLabel = UILabel()
+    private let secondLabel = UILabel()
+    private lazy var lines = UIStackView(arrangedSubviews: [firstLabel, secondLabel])
 
     private let firstLineFont: UIFont
     private let secondLineFont: UIFont
 
     private var isCompressed = false {
-        didSet { updateAttributedText() }
+        didSet {
+            guard oldValue != isCompressed else {
+                return
+            }
+            lines.axis = isCompressed ? .horizontal : .vertical
+            lines.spacing = isCompressed ? 8 : 0
+            invalidateIntrinsicContentSize()
+        }
     }
 
     private func setUp() {
-        label.numberOfLines = 0
-        label.textAlignment = .center
-
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addAutoLayoutSubview(label)
-        label.vc.center()
+        // A title still empty at the bar's first layout is otherwise held at zero size for good.
+        translatesAutoresizingMaskIntoConstraints = false
+        for label in [firstLabel, secondLabel] {
+            label.textAlignment = .center
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.7
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        lines.axis = .vertical
+        lines.alignment = .center
+        addAutoLayoutSubview(lines)
+        lines.vc.center()
+        NSLayoutConstraint.activate([
+            lines.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
+        ])
     }
 
-    private func updateIsCompressed(_ size: CGSize? = nil) {
-        if let containerHeight = navigationBar?.bounds.height ?? size?.height {
+    private func updateIsCompressed() {
+        if let containerHeight = navigationBar?.bounds.height {
             isCompressed = containerHeight < 34
         }
     }
 
     private func updateAttributedText() {
-        let string = firstLineAttributedText.map(NSMutableAttributedString.init(attributedString:))
-            ?? NSMutableAttributedString(string: firstLine, attributes: [.font: firstLineFont])
-        if !isCompressed {
-            string.append(NSAttributedString(string: "\n"))
-        } else {
-            string.append(NSAttributedString(string: "  "))
-        }
-        string.append(NSAttributedString(string: secondLine, attributes: [
-            .font: secondLineFont,
-        ]))
-        label.attributedText = string
+        firstLabel.attributedText = firstLineAttributedText
+            ?? NSAttributedString(string: firstLine, attributes: [.font: firstLineFont])
+        secondLabel.attributedText = NSAttributedString(string: secondLine, attributes: [.font: secondLineFont])
+        // The bar keeps the room it measured for the last title until told.
+        invalidateIntrinsicContentSize()
     }
 }
 
