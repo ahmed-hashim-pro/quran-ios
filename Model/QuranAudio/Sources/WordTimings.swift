@@ -44,9 +44,37 @@ public enum TeacherSpan {
     /// end of the sura), `stops` the teaching stops by ayah. Begin is the start of `from`; end is the stop of `to`,
     /// else the start of the next ayah, else the sura's end row. Zero when the timings do not cover the piece.
     public static func milliseconds(starts: [Int: Int], stops: [Int: Int], from: Int, to: Int) -> Int {
-        guard let begin = starts[from], let end = stops[to] ?? starts[to + 1] ?? starts[999], end > begin else {
+        let last = starts.filter { $0.key < 999 }.max { $0.key < $1.key }
+        let suraEnd = starts[999].flatMap { $0 > (last?.value ?? 0) ? $0 : nil }
+        guard let begin = starts[from], let end = stops[to] ?? JoinedAyahs.nextStart(after: to, starts: starts) ?? suraEnd,
+              end > begin
+        else {
             return 0
         }
         return end - begin
+    }
+}
+
+/// Ayahs with equal starts in a timing database (`starts`, by ayah) are read together: they last until the next later
+/// start.
+public enum JoinedAyahs {
+    /// The ayahs that start together with the one after them.
+    public static func all(starts: [Int: Int]) -> Set<Int> {
+        Set(starts.keys.filter { $0 >= 1 && $0 < 998 && starts[$0 + 1] == starts[$0] })
+    }
+
+    /// The last of the ayahs read together with `ayah`: itself when it is read alone.
+    public static func last(with ayah: Int, starts: [Int: Int]) -> Int {
+        var last = ayah
+        while last < 998, let next = starts[last + 1], next == starts[last] {
+            last += 1
+        }
+        return last
+    }
+
+    /// The start of the first ayah after `ayah` that begins later than it.
+    public static func nextStart(after ayah: Int, starts: [Int: Int]) -> Int? {
+        let own = starts[ayah] ?? 0
+        return starts.filter { $0.key > ayah && $0.key < 999 && $0.value > own }.min { $0.key < $1.key }?.value
     }
 }

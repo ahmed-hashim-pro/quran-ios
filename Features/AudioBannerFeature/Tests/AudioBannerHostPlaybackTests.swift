@@ -100,6 +100,17 @@ final class AudioBannerHostPlaybackTests: XCTestCase {
         XCTAssertEqual(sut.bannerState, .paused)
     }
 
+    func test_somethingElsePlayingInTheApp_stopsARecitationPlayingOrPaused() async throws {
+        let (sut, events) = try await playingForHost()
+        sut.viewModel.pauseRecitation()
+
+        NotificationCenter.default.post(name: .quranRecitationShouldStop, object: nil)
+
+        try await eventually { sut.player.request == nil }
+        XCTAssertEqual(sut.bannerState, .readyToPlay)
+        XCTAssertEqual(events.received, [.paused, .stopped])
+    }
+
     func test_theHostStopping_stopsTheAudioAndTellsItNothing() async throws {
         let (sut, events) = try await playingForHost()
 

@@ -98,8 +98,10 @@ extension QuranInteractor {
             },
             highlight: { [weak self] from, to in self?.contentViewModel?.highlightLessonPiece(from: from, to: to) },
             frame: { [weak self] from, to in self?.contentViewModel?.frame(ofAyahsFrom: from, to: to) },
-            play: { [weak self] path, from, to, times, events in
-                self?.audioBanner?.playForTeacher(reciterPath: path, from: from, to: to, times: times, events: events) ?? false
+            play: { [weak self] path, from, to, times, allowingDownload, events in
+                self?.audioBanner?.playForTeacher(
+                    reciterPath: path, from: from, to: to, times: times, allowingDownload: allowingDownload, events: events
+                ) ?? false
             },
             pause: { [weak self] in self?.audioBanner?.pauseRecitation() },
             resume: { [weak self] in self?.audioBanner?.resumeRecitation() },
@@ -107,6 +109,10 @@ extension QuranInteractor {
             span: { [weak self] path, sura, from, to in
                 await self?.audioBanner?.teacherSpanMilliseconds(reciterPath: path, sura: sura, from: from, to: to) ?? 0
             },
+            joined: { [weak self] path, sura in
+                await self?.audioBanner?.teacherJoinedAyahs(reciterPath: path, sura: sura) ?? []
+            },
+            download: { [weak self] path, sura in self?.audioBanner?.teacherDownloadURL(reciterPath: path, sura: sura) },
             setBar: { [weak self] in self?.presenter?.presentTeachBar($0, atTop: $1) },
             showTeacher: { [weak self] name in
                 self?.teachTeacherName = name

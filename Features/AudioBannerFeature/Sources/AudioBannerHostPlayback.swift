@@ -3,7 +3,14 @@
 //  QuranEngine
 //
 
+import Foundation
 import QuranKit
+
+extension Notification.Name {
+    /// Posted by the host app, on the main thread, when it starts to play something else. A pause would not do: after an
+    /// interruption, Siri's too, the reader resumes by itself.
+    public static let quranRecitationShouldStop = Notification.Name("quranRecitationShouldStop")
+}
 
 /// What a play the host app started through `AudioBannerViewModel.playForHost` does, as quran_android's audio
 /// broadcasts tell My Stream's Memorise.

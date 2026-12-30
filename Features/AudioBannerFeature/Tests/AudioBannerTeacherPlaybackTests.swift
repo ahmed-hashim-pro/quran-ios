@@ -137,6 +137,40 @@ final class AudioBannerTeacherPlaybackTests: XCTestCase {
         XCTAssertEqual(events.received, [.askingToDownload, .downloadFailed])
     }
 
+    func test_offWiFi_aDownloadTheReaderAgreedTo_isNotAskedAbout() async throws {
+        AudioPreferences.shared.streamingEnabled = false
+        let sut = await harness()
+        sut.network.onWiFi = false
+        let events = LessonEventsSpy()
+
+        sut.viewModel.playForTeacher(reciterPath: "husary", from: start, to: end, times: 1, allowingDownload: true, events: events.receive)
+        try await eventually { sut.bannerState == .downloading }
+
+        XCTAssertEqual(events.received, [.downloading])
+    }
+
+    func test_teacherDownloadURL_isTheSurasFileWhenPlayingWouldDownloadIt() async throws {
+        AudioPreferences.shared.streamingEnabled = false
+        let teacher = Reciter.gaplessReciter
+        let sut = await AudioBannerHarness(pages: [start.page], extraReciters: [teacher])
+        let url = { sut.viewModel.teacherDownloadURL(reciterPath: teacher.directory, sura: self.start.sura) }
+        addTeardownBlock { Reciter.cleanUpAudio() }
+
+        XCTAssertEqual(url(), teacher.remoteURL(sura: start.sura))
+        XCTAssertNil(sut.viewModel.teacherDownloadURL(reciterPath: "nobody", sura: start.sura))
+
+        AudioPreferences.shared.streamingEnabled = true
+        XCTAssertNil(url(), "Streamed")
+
+        AudioPreferences.shared.streamingEnabled = false
+        let file = teacher.localURL(sura: start.sura).url
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: file)
+        XCTAssertNotNil(url(), "An empty file is downloaded again")
+        try Data("audio".utf8).write(to: file)
+        XCTAssertNil(url())
+    }
+
     func test_aLocalFileThatCannotPlay_isDeletedAndTheHostHearsItFailed() async throws {
         let (sut, events) = try await playingForTeacher()
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp3")

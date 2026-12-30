@@ -56,6 +56,20 @@ public struct ReciterTimingRetriever {
         }
     }
 
+    /// The ayahs of `sura` that the reciter reads together with the next one, from the downloaded timing database; none
+    /// when there is none.
+    public func joinedAyahs(for reciter: Reciter, sura: Int) async -> Set<Int> {
+        guard let filePath = reciter.localDatabasePath, filePath.isReachable else {
+            return []
+        }
+        do {
+            return JoinedAyahs.all(starts: try await persistenceFactory(filePath.url).getTeachingTimings(sura: sura).starts)
+        } catch {
+            logger.error("Cannot read the ayahs read together. Error: \(error)")
+            return []
+        }
+    }
+
     // MARK: Internal
 
     let persistenceFactory: (URL) -> AyahTimingPersistence = GRDBAyahTimingPersistence.init
@@ -71,7 +85,7 @@ public struct ReciterTimingRetriever {
         var result: [Sura: SuraTiming] = [:]
         for sura in suras {
             let timings = try await persistence.getOrderedTimingForSura(startAyah: sura.firstVerse)
-            result[sura] = timings
+            result[sura] = timings.endingAfterItsLastAyah
         }
         return result
     }
@@ -81,17 +95,15 @@ public struct ReciterTimingRetriever {
             return nil
         }
         let timings = try await persistenceFactory(filePath.url).getTeachingTimings(sura: ayah.sura.suraNumber)
-        return timings.stops[ayah.ayah].map { Timing(time: $0) }
+        return timings.stops[JoinedAyahs.last(with: ayah.ayah, starts: timings.starts)].map { Timing(time: $0) }
     }
 
     private func getEndTime(timings: [Sura: SuraTiming], from start: AyahNumber, to end: AyahNumber) -> Timing? {
         let lastSuraTimings = timings[end.sura]!
-        // end is the last verse in the sura
-        if lastSuraTimings.verses.last?.ayah == end {
-            return lastSuraTimings.endTime
-        }
         if let endIndex = lastSuraTimings.verses.firstIndex(where: { $0.ayah == end }) {
-            return lastSuraTimings.verses[endIndex + 1].time
+            let start = lastSuraTimings.verses[endIndex].time.seconds
+            let next = lastSuraTimings.verses[(endIndex + 1)...].first { $0.time.seconds > start }
+            return next?.time ?? lastSuraTimings.endTime
         }
         logger.error("lastSuraTimings doesn't have the end verse")
         return nil
@@ -115,5 +127,15 @@ public struct ReciterTimingRetriever {
             mutableTimings[sura] = SuraTiming(verses: suraTimings.verses.filter { ayahSet.contains($0.ayah) }, endTime: endTime)
         }
         return mutableTimings
+    }
+}
+
+private extension SuraTiming {
+    /// Some timing databases put the sura's end before its last ayah: then it is not known, and the file's end stands.
+    var endingAfterItsLastAyah: SuraTiming {
+        guard let endTime, let last = verses.last, endTime.seconds <= last.time.seconds else {
+            return self
+        }
+        return SuraTiming(verses: verses, endTime: nil)
     }
 }

@@ -102,11 +102,13 @@ public final class QuranTeachReader {
         show: @escaping (AyahNumber) -> Void,
         highlight: @escaping (AyahNumber?, AyahNumber?) -> Void,
         frame: @escaping (AyahNumber, AyahNumber) -> CGRect?,
-        play: @escaping (String, AyahNumber, AyahNumber, Int, @escaping @MainActor (AudioBannerLessonEvent) -> Void) -> Bool,
+        play: @escaping (String, AyahNumber, AyahNumber, Int, Bool, @escaping @MainActor (AudioBannerLessonEvent) -> Void) -> Bool,
         pause: @escaping () -> Void,
         resume: @escaping () -> Void,
         stop: @escaping () -> Void,
         span: @escaping (String, Int, Int, Int) async -> Int,
+        joined: @escaping (String, Int) async -> Set<Int>,
+        download: @escaping (String, Sura) -> URL?,
         setBar: @escaping (UIViewController?, Bool) -> Void,
         showTeacher: @escaping (String?) -> Void
     ) {
@@ -123,6 +125,8 @@ public final class QuranTeachReader {
         resumeAction = resume
         stopAction = stop
         spanProvider = span
+        joinedProvider = joined
+        downloadProvider = download
         setBarAction = setBar
         showTeacherAction = showTeacher
     }
@@ -182,10 +186,11 @@ public final class QuranTeachReader {
     /// question. The range's last ayah ends at the end of its last word, from the teacher's timing database, when that
     /// has word timings; otherwise where it ordinarily would. `onAudio` hears it. False when no reciter has that path,
     /// and nothing plays. Before the reader's audio bar has loaded, the play waits for it. The reader plays whatever
-    /// the host asks while it is away; waiting for `isOnScreen` is the host's.
+    /// the host asks while it is away; waiting for `isOnScreen` is the host's. With `allowingDownload` the off Wi-Fi
+    /// question is not asked: the host asked its own.
     @discardableResult
-    public func play(reciterPath: String, from: AyahNumber, to: AyahNumber, times: Int) -> Bool {
-        playAction(reciterPath, from, to, times) { [weak self] event in
+    public func play(reciterPath: String, from: AyahNumber, to: AyahNumber, times: Int, allowingDownload: Bool = false) -> Bool {
+        playAction(reciterPath, from, to, times, allowingDownload) { [weak self] event in
             self?.onAudio?(QuranTeachAudio(event))
         }
     }
@@ -209,6 +214,18 @@ public final class QuranTeachReader {
     /// word), else the start of the next ayah, else the end of the sura. Zero when unknown.
     public func teacherSpanMs(reciterPath: String, sura: Int, from: Int, to: Int) async -> Int {
         await spanProvider(reciterPath, sura, from, to)
+    }
+
+    /// The ayahs of `sura` the reciter at `reciterPath` reads together with the next one: none until its timing database
+    /// is on the phone.
+    public func teacherJoinedAyahs(reciterPath: String, sura: Int) async -> Set<Int> {
+        await joinedProvider(reciterPath, sura)
+    }
+
+    /// The file a play of `sura` by the reciter at `reciterPath` would download first, or nil when it is on the phone or
+    /// streamed. The slow readings' files run to hundreds of MB, so the host asks first.
+    public func teacherDownloadURL(reciterPath: String, sura: Sura) -> URL? {
+        downloadProvider(reciterPath, sura)
     }
 
     /// Lays `viewController` over the page as the lesson's card, in place of any before it; nil removes it. At the
@@ -243,11 +260,13 @@ public final class QuranTeachReader {
     private let showAction: (AyahNumber) -> Void
     private let highlightAction: (AyahNumber?, AyahNumber?) -> Void
     private let frameProvider: (AyahNumber, AyahNumber) -> CGRect?
-    private let playAction: (String, AyahNumber, AyahNumber, Int, @escaping @MainActor (AudioBannerLessonEvent) -> Void) -> Bool
+    private let playAction: (String, AyahNumber, AyahNumber, Int, Bool, @escaping @MainActor (AudioBannerLessonEvent) -> Void) -> Bool
     private let pauseAction: () -> Void
     private let resumeAction: () -> Void
     private let stopAction: () -> Void
     private let spanProvider: (String, Int, Int, Int) async -> Int
+    private let joinedProvider: (String, Int) async -> Set<Int>
+    private let downloadProvider: (String, Sura) -> URL?
     private let setBarAction: (UIViewController?, Bool) -> Void
     private let showTeacherAction: (String?) -> Void
 }

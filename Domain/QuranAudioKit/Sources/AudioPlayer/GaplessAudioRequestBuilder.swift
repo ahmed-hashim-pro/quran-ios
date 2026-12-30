@@ -87,14 +87,21 @@ struct GaplessAudioRequestBuilder: QuranAudioRequestBuilder {
             var frames: [AudioFrame] = []
             var fileAyahs: [AyahNumber] = []
 
-            for (offset, verse) in suraTimings.verses.enumerated() {
+            // Ayahs that start together are read together: one frame, named by the first.
+            let verses = suraTimings.verses.enumerated()
+                .filter { $0.offset == 0 || $0.element.time.seconds != suraTimings.verses[$0.offset - 1].time.seconds }
+                .map(\.element)
+
+            for (offset, verse) in verses.enumerated() {
                 // start from 0 (beginning) if first ayah of the sura
-                let endTime = offset == suraTimings.verses.count - 1 ? suraTimings.endTime : nil
+                let endTime = offset == verses.count - 1 ? suraTimings.endTime : nil
 
                 var startTimeSeconds = verse.time.seconds
 
                 // Do not include the basmalah when the first verse is repeated
-                if offset == 0 && verse.ayah.ayah == 1 && (requestRuns == .finite(1) || !ayahs.isEmpty) {
+                // A lesson skips a long opening, where the reciter reads the sura's start once before its first ayah.
+                let skipsOpening = teaching && verse.time.seconds > Self.longOpeningSeconds
+                if offset == 0 && verse.ayah.ayah == 1 && !skipsOpening && (requestRuns == .finite(1) || !ayahs.isEmpty) {
                     startTimeSeconds = 0
                 }
 
@@ -118,6 +125,8 @@ struct GaplessAudioRequestBuilder: QuranAudioRequestBuilder {
     }
 
     // MARK: Private
+
+    private static let longOpeningSeconds: Double = 20
 
     private func urlsToPlay(reciter: Reciter, suras: some Collection<Sura>, streaming: Bool) -> [(url: URL, sura: Sura)] {
         guard case AudioType.gapless = reciter.audioType else {
