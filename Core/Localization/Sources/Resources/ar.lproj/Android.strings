@@ -319,6 +319,7 @@
 "sura_ayah_sharing_str" = "سُورَةُ %1$@: %2$d";
 "tag_blank_tag_error" = "لا يمكن أن يكون اسم التصنيف فارغًا";
 "tag_bookmark" = "تصنيف المرجعية";
+"tafsir_ayah" = "التفسير";
 "tag_dlg_title" = "صنف";
 "tag_duplicate_tag_error" = "التصنيف مكرر، اكتب تصنيفا جديدا";
 "tag_name" = "اسم الصنف";

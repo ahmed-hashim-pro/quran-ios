@@ -37,6 +37,7 @@ final class AyahMenuViewController: UIViewController {
 
         #if QURAN_SYNC
         let tag: AsyncAction? = viewModel.canTag ? { [weak self] in self?.viewModel.tag() } : nil
+        let tafsir: AsyncAction? = viewModel.canShowTafsir ? { [weak self] in self?.viewModel.showTafsir() } : nil
         let reciteFromHere: AsyncAction? = viewModel.canRecite ? { [weak self] in self?.viewModel.reciteFromHere() } : nil
         let learnFromHere: AsyncAction? = viewModel.canLearn ? { [weak self] in self?.viewModel.learnFromHere() } : nil
         var copy: AsyncAction?
@@ -61,6 +62,7 @@ final class AyahMenuViewController: UIViewController {
             share: share,
             showReadingBookmarkMenu: { [weak self] in self?.viewModel.showReadingBookmarkMenu() },
             tag: tag,
+            tafsir: tafsir,
             shareLink: shareLink,
             shareCard: shareCard,
             reciteFromHere: reciteFromHere,
@@ -68,6 +70,7 @@ final class AyahMenuViewController: UIViewController {
         )
         #else
         let tag: AsyncAction? = viewModel.canTag ? { [weak self] in self?.viewModel.tag() } : nil
+        let tafsir: AsyncAction? = viewModel.canShowTafsir ? { [weak self] in self?.viewModel.showTafsir() } : nil
         let reciteFromHere: AsyncAction? = viewModel.canRecite ? { [weak self] in self?.viewModel.reciteFromHere() } : nil
         let learnFromHere: AsyncAction? = viewModel.canLearn ? { [weak self] in self?.viewModel.learnFromHere() } : nil
         var copy: AsyncAction?
@@ -91,6 +94,7 @@ final class AyahMenuViewController: UIViewController {
             copy: copy,
             share: share,
             tag: tag,
+            tafsir: tafsir,
             shareLink: shareLink,
             shareCard: shareCard,
             reciteFromHere: reciteFromHere,

@@ -45,6 +45,7 @@ extension QuranInteractor {
         )
         #endif
         input.canTag = deps.tagAyah != nil
+        input.canShowTafsir = deps.showTafsir != nil
         input.canShareCard = deps.shareCard != nil
         input.canShareText = ![.warsh, .qaloon].contains(readingPreferences.reading)
         input.canRecite = isVoiceFollowAvailable && quranMode == .arabic

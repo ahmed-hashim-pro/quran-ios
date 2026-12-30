@@ -52,6 +52,8 @@ public struct AyahMenuInput {
 
     /// Shows quran_android's Tag row, which the listener answers in `tagVerses(_:)`.
     public var canTag = false
+    /// Shows My Stream's Tafsir, which the listener answers in `showTafsir(_:)`.
+    public var canShowTafsir = false
     /// Copy and Share read the Hafs text, so quran_android hides them on Warsh and Qaloon pages.
     public var canShareText = true
     /// Shows My Stream's Share as image, which the listener answers in `shareCard(_:)`. It reads the same Hafs text,
@@ -113,6 +115,7 @@ public struct AyahMenuBuilder {
             bookmarkedVerses: input.bookmarkedVerses,
             readingBookmark: input.readingBookmark,
             canTag: input.canTag,
+            canShowTafsir: input.canShowTafsir,
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
             canRecite: input.canRecite,
@@ -128,6 +131,7 @@ public struct AyahMenuBuilder {
             notes: input.notes,
             noteService: container.noteService(),
             canTag: input.canTag,
+            canShowTafsir: input.canShowTafsir,
             canShareText: input.canShareText,
             canShareCard: input.canShareCard,
             canRecite: input.canRecite,

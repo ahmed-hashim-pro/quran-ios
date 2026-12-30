@@ -39,6 +39,13 @@ public typealias QuranAyahTagger = @MainActor (_ ayah: AyahNumber, _ presenter: 
 /// Shares `card` as an image, presenting from `presenter`, as My Stream's Android does from its ayah menu.
 public typealias QuranAyahCardSharer = @MainActor (_ card: ShareableVerseCard, _ presenter: UIViewController) -> Void
 
+/// Shows the tafsir of `ayah` over the reader, presenting from `presenter`. `showAyah` turns the page to an ayah and marks
+/// it; `closed` ends the mark.
+public typealias QuranTafsirPresenter = @MainActor (
+    _ ayah: AyahNumber, _ presenter: UIViewController,
+    _ showAyah: @escaping (AyahNumber) -> Void, _ closed: @escaping () -> Void
+) -> Void
+
 /// Lets the user pick another print, presenting from `presenter`; `page` is the one being read.
 public typealias QuranPrintChooser = @MainActor (_ page: Page, _ presenter: UIViewController) -> Void
 
@@ -61,7 +68,7 @@ public struct QuranBuilder {
     // MARK: Lifecycle
 
     /// The ayah menu offers quran_android's Tag only when `tagAyah` is given and Share as image only when
-    /// `shareCard` is, the More menu a print choice only when `choosePrint` is, the reader's settings Advanced
+    /// `shareCard` is, Tafsir only when `showTafsir` is, the More menu a print choice only when `choosePrint` is, the reader's settings Advanced
     /// Options only when `openAdvancedOptions` is, and the More menu Help only when `openHelp` is. Voice follow's
     /// ways in show only when `voiceFollow` is given, and Memorise runs over the reader only when `memorise` is, and Learn with the teacher
     /// has its ways in only when `teach` is. A host that draws the reader's bars itself gives `hostChrome`.
@@ -69,6 +76,7 @@ public struct QuranBuilder {
         container: AppDependencies,
         tagAyah: QuranAyahTagger? = nil,
         shareCard: QuranAyahCardSharer? = nil,
+        showTafsir: QuranTafsirPresenter? = nil,
         choosePrint: QuranPrintChooser? = nil,
         openAdvancedOptions: QuranAdvancedOptionsOpener? = nil,
         openHelp: QuranAdvancedOptionsOpener? = nil,
@@ -80,6 +88,7 @@ public struct QuranBuilder {
         self.container = container
         self.tagAyah = tagAyah
         self.shareCard = shareCard
+        self.showTafsir = showTafsir
         self.choosePrint = choosePrint
         self.openAdvancedOptions = openAdvancedOptions
         self.openHelp = openHelp
@@ -162,6 +171,7 @@ public struct QuranBuilder {
         #endif
         interactorDeps.tagAyah = tagAyah
         interactorDeps.shareCard = shareCard
+        interactorDeps.showTafsir = showTafsir
         interactorDeps.choosePrint = choosePrint
         interactorDeps.openAdvancedOptions = openAdvancedOptions
         interactorDeps.openHelp = openHelp
@@ -183,6 +193,7 @@ public struct QuranBuilder {
     let container: AppDependencies
     let tagAyah: QuranAyahTagger?
     let shareCard: QuranAyahCardSharer?
+    let showTafsir: QuranTafsirPresenter?
     let choosePrint: QuranPrintChooser?
     let openAdvancedOptions: QuranAdvancedOptionsOpener?
     let openHelp: QuranAdvancedOptionsOpener?

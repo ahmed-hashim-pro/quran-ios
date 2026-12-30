@@ -126,6 +126,7 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
         #endif
         var tagAyah: QuranAyahTagger?
         var shareCard: QuranAyahCardSharer?
+        var showTafsir: QuranTafsirPresenter?
         var choosePrint: QuranPrintChooser?
         var openAdvancedOptions: QuranAdvancedOptionsOpener?
         var openHelp: QuranAdvancedOptionsOpener?
@@ -595,6 +596,26 @@ final class QuranInteractor: WordPointerListener, ContentListener, NoteEditorLis
             if let presenter = self?.presenter {
                 tagAyah(ayah, presenter)
             }
+        }
+    }
+
+    func showTafsir(_ verses: [AyahNumber]) {
+        guard let showTafsir = deps.showTafsir, let ayah = verses.first else {
+            return
+        }
+        presenter?.dismissPresentedViewController { [weak self] in
+            guard let presenter = self?.presenter else {
+                return
+            }
+            showTafsir(ayah, presenter, { ayah in
+                if self?.isHostChromeOn == true {
+                    self?.contentViewModel?.navigate(to: ayah, selecting: true)
+                } else {
+                    self?.contentViewModel?.highlightTranslationVerse(ayah)
+                }
+            }, {
+                self?.contentViewModel?.removeAyahMenuHighlight()
+            })
         }
     }
 

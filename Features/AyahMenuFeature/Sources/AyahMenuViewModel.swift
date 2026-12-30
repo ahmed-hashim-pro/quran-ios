@@ -45,6 +45,7 @@ public protocol AyahMenuListener: AnyObject {
     func shareCard(_ card: ShareableVerseCard)
     func reciteFromHere(_ verses: [AyahNumber])
     func learnFromHere(_ verses: [AyahNumber])
+    func showTafsir(_ verses: [AyahNumber])
 }
 
 extension AyahMenuListener {
@@ -56,6 +57,8 @@ extension AyahMenuListener {
     public func reciteFromHere(_ verses: [AyahNumber]) {}
     /// Only menus built with `AyahMenuInput.canLearn` offer it.
     public func learnFromHere(_ verses: [AyahNumber]) {}
+    /// Only menus built with `AyahMenuInput.canShowTafsir` offer it.
+    public func showTafsir(_ verses: [AyahNumber]) {}
 }
 
 // MARK: - ViewModel
@@ -76,6 +79,7 @@ final class AyahMenuViewModel {
         let noteService: NoteService
         #endif
         var canTag = false
+        var canShowTafsir = false
         var canShareText = true
         var canShareCard = false
         var canRecite = false
@@ -258,11 +262,17 @@ final class AyahMenuViewModel {
     }
 
     var canTag: Bool { deps.canTag }
+    var canShowTafsir: Bool { deps.canShowTafsir }
     var canShareText: Bool { deps.canShareText }
     var canShareLink: Bool { deps.shareLink != nil }
     var canShareCard: Bool { deps.canShareCard && deps.canShareText }
     var canRecite: Bool { deps.canRecite }
     var canLearn: Bool { deps.canLearn }
+
+    func showTafsir() {
+        logger.info("AyahMenu: tafsir. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")
+        listener?.showTafsir(deps.verses)
+    }
 
     func learnFromHere() {
         logger.info("AyahMenu: learn from here. Verses: \(deps.verses.map(\.nonLocalizedDescription).joined(separator: ", "))")

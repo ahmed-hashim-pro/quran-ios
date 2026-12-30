@@ -24,6 +24,7 @@ public enum AyahMenuUI {
             share: AsyncAction?,
             showReadingBookmarkMenu: @escaping AsyncAction,
             tag: AsyncAction? = nil,
+            tafsir: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
             shareCard: AsyncAction? = nil,
             reciteFromHere: AsyncAction? = nil,
@@ -32,6 +33,7 @@ public enum AyahMenuUI {
             self.reciteFromHere = reciteFromHere
             self.learnFromHere = learnFromHere
             self.tag = tag
+            self.tafsir = tafsir
             self.shareLink = shareLink
             self.shareCard = shareCard
             self.play = play
@@ -55,6 +57,7 @@ public enum AyahMenuUI {
             copy: AsyncAction?,
             share: AsyncAction?,
             tag: AsyncAction? = nil,
+            tafsir: AsyncAction? = nil,
             shareLink: AsyncAction? = nil,
             shareCard: AsyncAction? = nil,
             reciteFromHere: AsyncAction? = nil,
@@ -63,6 +66,7 @@ public enum AyahMenuUI {
             self.reciteFromHere = reciteFromHere
             self.learnFromHere = learnFromHere
             self.tag = tag
+            self.tafsir = tafsir
             self.shareLink = shareLink
             self.shareCard = shareCard
             self.play = play
@@ -97,6 +101,8 @@ public enum AyahMenuUI {
         let shareCard: AsyncAction?
         /// Shown only when the app tags bookmarks, as quran_android does.
         let tag: AsyncAction?
+        /// My Stream's Tafsir, shown only when the host app has a tafsir sheet.
+        let tafsir: AsyncAction?
         /// My Stream's Follow my recitation from here, shown only where its voice follow can run.
         let reciteFromHere: AsyncAction?
         /// My Stream's Learn from here, shown only where the host app runs lessons.

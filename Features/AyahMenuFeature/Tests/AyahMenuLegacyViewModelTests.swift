@@ -44,6 +44,18 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
         XCTAssertEqual(listener.taggedVerses, sut.verses)
     }
 
+    func test_tafsir_handsTheSelectionToTheListener_andIsOffUnlessTheMenuAsksForIt() {
+        let sut = makeSUT(canShowTafsir: true)
+        let listener = ListenerSpy()
+        sut.listener = listener
+
+        XCTAssertTrue(sut.canShowTafsir)
+        sut.showTafsir()
+
+        XCTAssertEqual(listener.tafsirVerses, sut.verses)
+        XCTAssertFalse(makeSUT().canShowTafsir)
+    }
+
     func test_tagIsOffUnlessTheMenuAsksForIt() {
         XCTAssertFalse(makeSUT().canTag)
     }
@@ -160,6 +172,7 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
             AyahNumber(quran: .hafsMadani1405, sura: 2, ayah: 1)!,
         ],
         canTag: Bool = false,
+        canShowTafsir: Bool = false,
         quranFileURL: URL? = nil,
         shareLink: AyahShareLink? = nil,
         canShareCard: Bool = false,
@@ -177,6 +190,7 @@ final class AyahMenuLegacyViewModelTests: XCTestCase {
             notes: [],
             noteService: NoteService(persistence: persistence, analytics: AnalyticsLibrarySpy()),
             canTag: canTag,
+            canShowTafsir: canShowTafsir,
             canShareText: canShareText,
             canShareCard: canShareCard,
             shareLink: shareLink
@@ -245,6 +259,12 @@ private final class ListenerSpy: AyahMenuListener {
     func showTranslation(_ verses: [AyahNumber]) {}
     func showNoteEditor(for verses: [AyahNumber]) async {}
     func deleteNotes(in verses: [AyahNumber]) async {}
+    var tafsirVerses: [AyahNumber]?
+
+    func showTafsir(_ verses: [AyahNumber]) {
+        tafsirVerses = verses
+    }
+
     func tagVerses(_ verses: [AyahNumber]) {
         taggedVerses = verses
     }

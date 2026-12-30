@@ -125,6 +125,13 @@ private struct AyahMenuViewList: View {
     var body: some View {
         VStack(alignment: .leading) {
             MenuGroup {
+                // My Stream's Android puts Tafsir first.
+                if let tafsir = dataObject.actions.tafsir {
+                    Row(title: lAndroid("tafsir_ayah"), action: tafsir) {
+                        Image(systemName: "text.book.closed")
+                    }
+                    Divider()
+                }
                 Row(
                     title: lAndroid("play"),
                     subtitle: .text(dataObject.playSubtitle),

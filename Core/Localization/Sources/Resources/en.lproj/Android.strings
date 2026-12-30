@@ -357,6 +357,7 @@ Quran permission?";
 "sura_ayah_sharing_str" = "Surah %1$@: %2$d";
 "tag_blank_tag_error" = "Tag names cannot be blank!";
 "tag_bookmark" = "Tag Bookmark";
+"tafsir_ayah" = "Tafsir";
 "tag_dlg_title" = "Tag";
 "tag_duplicate_tag_error" = "Tag name already exists!";
 "tag_name" = "Name";
