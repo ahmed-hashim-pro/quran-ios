@@ -27,13 +27,15 @@ final class TranslationsListViewModel: ObservableObject {
         translationsRepository: TranslationsRepository,
         localTranslationsRetriever: LocalTranslationsRetriever,
         deleter: TranslationDeleter,
-        downloader: TranslationsDownloader
+        downloader: TranslationsDownloader,
+        startedElsewhere: @escaping (Translation) -> Bool = { _ in false }
     ) {
         self.analytics = analytics
         self.translationsRepository = translationsRepository
         self.localTranslationsRetriever = localTranslationsRetriever
         self.deleter = deleter
         self.downloader = downloader
+        self.startedElsewhere = startedElsewhere
 
         let downloadsObserver = DownloadsObserver(
             extractKey: { [weak self] in self?.translations.firstMatches($0)?.id },
@@ -175,6 +177,8 @@ final class TranslationsListViewModel: ObservableObject {
     private var pendingDeletionIDs: Set<Translation.ID> = []
     /// Downloads of translations that weren't downloaded when the download started.
     private var newDownloadIDs: Set<Translation.ID> = []
+    /// Downloads the host started for itself, which must not become active translations.
+    private let startedElsewhere: (Translation) -> Bool
 
     @Published private var translations: [Translation] = []
     @Published private var selectedTranslationIds: [Translation.ID] = []
@@ -234,7 +238,7 @@ final class TranslationsListViewModel: ObservableObject {
             let oldKeys = Set(oldValue.keys)
             // Downloads not started by `startDownloading`, such as ones already running when the list opened.
             for id in newKeys.subtracting(oldKeys) {
-                if let translation = translations.first(where: { $0.id == id }) {
+                if let translation = translations.first(where: { $0.id == id }), !startedElsewhere(translation) {
                     downloadStarted(translation)
                 }
             }

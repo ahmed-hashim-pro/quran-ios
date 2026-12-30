@@ -7,6 +7,7 @@
 //
 
 import AppDependencies
+import QuranText
 import TranslationService
 import UIKit
 
@@ -20,7 +21,8 @@ public struct TranslationsListBuilder {
 
     // MARK: Public
 
-    public func build() -> UIViewController {
+    /// `startedElsewhere`: whether a running download is the host's own, which the list shows and leaves unselected.
+    public func build(startedElsewhere: @escaping (Translation) -> Bool = { _ in false }) -> UIViewController {
         let repository = TranslationsRepository(databasesURL: container.databasesURL, baseURL: container.appHost)
         let downloader = container.downloadManager
         let viewModel = TranslationsListViewModel(
@@ -28,7 +30,8 @@ public struct TranslationsListBuilder {
             translationsRepository: repository,
             localTranslationsRetriever: LocalTranslationsRetriever(databasesURL: container.databasesURL),
             deleter: TranslationDeleter(databasesURL: container.databasesURL),
-            downloader: TranslationsDownloader(downloader: downloader)
+            downloader: TranslationsDownloader(downloader: downloader),
+            startedElsewhere: startedElsewhere
         )
 
         let viewController = TranslationsViewController(viewModel: viewModel)

@@ -195,6 +195,19 @@ final class TranslationsListViewModelTests: XCTestCase {
         XCTAssertEqual(preferences.selectedTranslationIds, [translation.id])
     }
 
+    func test_completedNewDownloadTheHostStarted_leavesItUnselected() async throws {
+        let translation = try await makeTranslation(id: 1, version: TextVersion.new, installedVersion: nil)
+        let download = try await startDownloadingWithoutViewModel(translation)
+        let viewModel = try await startViewModel(startedElsewhere: { $0.id == 1 })
+        await downloadSession.writeDownloadData(download, bytesWritten: 50, totalBytes: 100)
+        await waitUntil { self.item(translation, in: viewModel).map(self.isDownloading) == true }
+
+        try await completeDownload(download, textVersion: TextVersion.new)
+        await waitUntilInstalled(translation, version: TextVersion.new, in: viewModel)
+
+        XCTAssertEqual(preferences.selectedTranslationIds, [])
+    }
+
     func test_completedUpgradeRunningOnOpen_keepsTranslationUnselected() async throws {
         let outdated = try await makeTranslation(id: 1, version: TextVersion.new, installedVersion: TextVersion.old)
         let download = try await startDownloadingWithoutViewModel(outdated)
@@ -305,7 +318,9 @@ final class TranslationsListViewModelTests: XCTestCase {
         return translation
     }
 
-    private func startViewModel() async throws -> TranslationsListViewModel {
+    private func startViewModel(
+        startedElsewhere: @escaping (Translation) -> Bool = { _ in false }
+    ) async throws -> TranslationsListViewModel {
         try serverSession.respondWithTranslations(serverTranslations, baseURL: baseURL)
         let viewModel = TranslationsListViewModel(
             analytics: AnalyticsLibrarySpy(),
@@ -315,7 +330,8 @@ final class TranslationsListViewModelTests: XCTestCase {
             ),
             localTranslationsRetriever: LocalTranslationsRetriever(databasesURL: databasesURL),
             deleter: TranslationDeleter(databasesURL: databasesURL),
-            downloader: TranslationsDownloader(downloader: downloadManager)
+            downloader: TranslationsDownloader(downloader: downloadManager),
+            startedElsewhere: startedElsewhere
         )
         startTask = Task { await viewModel.start() }
         await waitUntil { !viewModel.loading }
