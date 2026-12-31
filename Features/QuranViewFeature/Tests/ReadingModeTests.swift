@@ -137,6 +137,18 @@ final class ReadingModeTests: XCTestCase {
         }
     }
 
+    /// The words are cut short where the bar keeps the reader's size, so its height tells whether it gave way.
+    func test_veryLargeTextGivesWayWhereTheWordsWouldBeCutShort() {
+        func height(_ width: CGFloat) -> CGFloat {
+            let view = ReadingModeBar(viewModel: bar(voiceFollow: true)).environment(\.dynamicTypeSize, .accessibility2)
+            return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 1000)).height
+        }
+        let roomy = height(1000)
+
+        XCTAssertLessThan(height(402), roomy)
+        XCTAssertLessThan(height(320), height(402))
+    }
+
     // MARK: Private
 
     private func bar(voiceFollow: Bool) -> ReadingModeBarViewModel {

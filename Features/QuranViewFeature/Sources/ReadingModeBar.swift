@@ -132,6 +132,8 @@ struct ReadingModeBar: View {
 
     // MARK: Private
 
+    private static let smallerSizes: [DynamicTypeSize] = [.accessibility1, .xxxLarge, .xxLarge, .xLarge, .large]
+
     @ScaledMetric private var barPadding = 6.0
     @ScaledMetric private var maxWidth = 500.0
 
@@ -141,6 +143,11 @@ struct ReadingModeBar: View {
                 ReadingModeControls(viewModel: viewModel, fit: .roomy)
                 ReadingModeControls(viewModel: viewModel, fit: .compact)
                 ReadingModeControls(viewModel: viewModel, fit: .tight)
+                // Very large text gives way last, a size at a time, before a word is cut short.
+                ForEach(Self.smallerSizes, id: \.self) { size in
+                    ReadingModeControls(viewModel: viewModel, fit: .tight)
+                        .dynamicTypeSize(...size)
+                }
             }
         } else {
             ReadingModeControls(viewModel: viewModel, fit: UIScreen.main.bounds.width < 375 ? .tight : .compact)
